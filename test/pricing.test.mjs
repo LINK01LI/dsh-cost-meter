@@ -253,17 +253,34 @@ for (const x of ["space-bunny", "lmodel", "qodercn/lmodel", "deepseek-v4.1-flash
 is(isIgnoredModel("deepseek-v4.1-flash"), false, "正常模型不被忽略");
 is(isIgnoredModel("hy4free"), false, "hy4free 要计价，不被忽略");
 
-// ---------- 11. Gemini 新模型（2026-11 官方定价页）----------
-console.log("[11] Gemini 4 Carbon 与 Decision 1");
+// ---------- 11. Gemini 新模型（2026-12-01 官方定价页）----------
+console.log("[11] Gemini 4 家族与 Decision 1");
 is(resolveModel("gemini-4-carbon")?.model.id, "gemini-4-carbon", "gemini-4-carbon 可识别");
 is(resolveModel("gemini-4carbon")?.model.id, "gemini-4-carbon", "无连字符写法也能识别");
-eq(resolveModel("gemini-4-carbon")?.model.off.input, 2, "Carbon 输入 Standard 价 2（非 Batch 1 / Priority 3.6）");
-eq(resolveModel("gemini-4-carbon")?.model.off.output, 10, "Carbon 输出 10");
-eq(resolveModel("gemini-4-carbon")?.model.off.cacheRead, 0.1, "Carbon 缓存命中 0.1");
+// Carbon/Argon 于 2026-12-01 起由引导价 $2/$10/$0.10 涨为 $4/$20/$0.20。
+eq(resolveModel("gemini-4-carbon")?.model.off.input, 4, "Carbon 输入已按 2026-12-01 生效价 4（非旧引导价 2）");
+eq(resolveModel("gemini-4-carbon")?.model.off.output, 20, "Carbon 输出 20");
+eq(resolveModel("gemini-4-carbon")?.model.off.cacheRead, 0.2, "Carbon 缓存命中 0.2");
 is(resolveModel("gemini-4-carbon")?.vendor.currency, "USD", "Carbon 计美元");
+// Argon 与 Carbon 同价，二者不应再停留在旧价。
+eq(resolveModel("gemini-4-argon")?.model.off.input, 4, "Argon 同步为 4");
+eq(resolveModel("gemini-4-argon")?.model.off.output, 20, "Argon 输出 20");
 
 const carbon = resolveModel("gemini-4-carbon");
-eq(priceSample(carbon, false, { uncachedInputTokens: 1e6, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 1e6 }).amount, 12, "Carbon 输入+输出各100万 = $12");
+eq(priceSample(carbon, false, { uncachedInputTokens: 1e6, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 1e6 }).amount, 24, "Carbon 输入+输出各100万 = $24");
+
+// Gemini 4 家族新增成员：Neon 与 Hydrogen（2026-12 定价页新增）
+const neon = resolveModel("gemini-4-neon");
+is(neon?.model.id, "gemini-4-neon", "gemini-4-neon 已纳入");
+eq(neon?.model.off.input, 3, "Neon 输入 3");
+eq(neon?.model.off.output, 15, "Neon 输出 15");
+eq(priceSample(neon, false, { uncachedInputTokens: 1e6, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 1e6 }).amount, 18, "Neon 100万+100万 = $18");
+
+const hydro = resolveModel("gemini-4-hydrogen");
+is(hydro?.model.id, "gemini-4-hydrogen", "gemini-4-hydrogen 已纳入");
+eq(hydro?.model.off.input, 1.5, "Hydrogen 输入 1.5");
+eq(hydro?.model.off.output, 7.5, "Hydrogen 输出 7.5");
+eq(priceSample(hydro, false, { uncachedInputTokens: 1e6, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 1e6 }).amount, 9, "Hydrogen 100万+100万 = $9");
 
 // Decision 1：只计输入，输出恒为 0（官方：每题生成 0 个输出 token）
 is(resolveModel("gemini-decision-1")?.model.id, "gemini-decision-1", "gemini-decision-1 可识别");
@@ -272,29 +289,53 @@ eq(resolveModel("gemini-decision-1")?.model.off.output, 0, "Decision 1 输出价
 const decision = resolveModel("gemini-decision-1");
 eq(priceSample(decision, false, { uncachedInputTokens: 1e6, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 1e6 }).amount, 0.1, "Decision 1 输入100万+输出100万 只计 $0.1");
 
-// ---------- 12. 通义：折扣价与无按量计费的预览版 ----------
-console.log("[12] 通义 qwen3.7-plus 折扣价与 qwen4");
+// ---------- 12. 通义：折扣价与 qwen4-max 正式价 ----------
+console.log("[12] 通义 qwen3.7-plus 折扣价与 qwen4-max");
 const q37 = resolveModel("qwen3.7-plus");
 eq(q37?.model.off.input, 1.6, "qwen3.7-plus 用实付价 1.6（不是原价 2）");
 eq(q37?.model.off.output, 6.4, "qwen3.7-plus 实付输出 6.4（不是原价 8）");
 eq(priceSample(q37, false, { uncachedInputTokens: 100000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 100000 }).amount, 0.8, "10万+10万 = ¥0.8");
 eq(priceSample(q37, false, { uncachedInputTokens: 300000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 300000 }).amount, 7.2, ">256K 档 30万+30万 = ¥7.2");
 
-// qwen4-max-preview 只支持 Token Plan 订阅、无按量计费单价 → 不纳入价目表
-is(resolveModel("qwen4-max-preview"), null, "qwen4-max-preview 无按量价，不纳入");
-is(resolveModel("qwen4-preview"), null, "qwen4-preview 不存在（官方 404）");
-is(resolveModel("qwen4"), null, "qwen4 不存在");
+// qwen4-max：2026-11-16 上线的正式旗舰，有完整按量单价 10/30。
+// 此前判断「只有 Token Plan 订阅、无按量价」是基于当时的价格页，已被官方 11 月更新推翻。
+const q4 = resolveModel("qwen4-max");
+is(q4?.model.id, "qwen4-max", "qwen4-max 已纳入价目表");
+eq(q4?.model.off.input, 10, "qwen4-max 输入 10 元");
+eq(q4?.model.off.output, 30, "qwen4-max 输出 30 元");
+is(q4?.vendor.currency, "CNY", "qwen4-max 计人民币");
+eq(priceSample(q4, false, { uncachedInputTokens: 1e6, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 1e6 }).amount, 40, "100万+100万 = ¥40");
 
-// ---------- 13. DSH 0.2.2 兼容性（manifest 静态契约）----------
-// 这些是「装得上、起得来」的硬条件，退化后 DSH 会直接拒绝安装或在页面上崩掉，
+// 路由组代号必须能落到 qwen4-max，否则线上样本会被判为未计价。
+is(resolveModel("group/qwen4", "group")?.model.id, "qwen4-max", "group/qwen4 路由组代号可识别");
+is(resolveModel("qwen4")?.model.id, "qwen4-max", "裸 qwen4 也可识别");
+// preview 已于 2026-11-25 下线，请求由 qwen4-max 承接并按同价计费。
+is(resolveModel("qwen4-max-preview")?.model.id, "qwen4-max", "qwen4-max-preview 归入 qwen4-max（已下线，同价承接）");
+// qwen4-preview 从未存在过（官方 404），不应被误认。
+is(resolveModel("qwen4-preview"), null, "qwen4-preview 不存在（官方 404）");
+
+// ---------- 12b. 阶跃 step-5 正式版 ----------
+console.log("[12b] 阶跃 step-5 与 step-5-preview 同价");
+const s5 = resolveModel("step-5");
+is(s5?.model.id, "step-5", "step-5 已纳入（正式旗舰，非 preview 改名）");
+eq(s5?.model.off.input, 7, "step-5 输入 7 元");
+eq(s5?.model.off.output, 20, "step-5 输出 20 元");
+eq(s5?.model.off.cacheRead, 0.7, "step-5 缓存命中 0.70 元");
+eq(priceSample(s5, false, { uncachedInputTokens: 1e6, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 1e6 }).amount, 27, "step-5 100万+100万 = ¥27");
+// 官方定价表里两行逐项相同，必须保持一致，否则同一请求会因选到不同 id 而算出不同金额。
+const s5p = resolveModel("step-5-preview");
+eq(s5p?.model.off.input, 7, "step-5-preview 输入同为 7");
+eq(s5p?.model.off.output, 20, "step-5-preview 输出同为 20");
+
+// ---------- 13. DSH 0.2.2 兼容性（manifest 静态契约）----------// 这些是「装得上、起得来」的硬条件，退化后 DSH 会直接拒绝安装或在页面上崩掉，
 // 所以用测试锁住，避免以后改 package.json / client.js 时无声破坏。
 console.log("[13] DSH 0.2.2 兼容性");
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
 is(typeof pkg.engines?.dsh, "string", "manifest 必须声明 engines.dsh（DSH 优先按它判定兼容性）");
-// 0.2.2-rc.3 是当前运行版本；范围要覆盖它，同时不错误地宣称支持 0.3 以后的未知版本。
-const dshRange = semverSatisfies("0.2.2-rc.3", pkg.engines.dsh);
-is(dshRange, true, "engines.dsh 必须覆盖当前 0.2.2-rc.3");
+// 0.2.2-rc.5 是当前运行版本；范围要覆盖它，同时不错误地宣称支持 0.3 以后的未知版本。
+const dshRange = semverSatisfies("0.2.2-rc.5", pkg.engines.dsh);
+is(dshRange, true, "engines.dsh 必须覆盖当前 0.2.2-rc.5");
 is(semverSatisfies("0.2.0", pkg.engines.dsh), true, "engines.dsh 应覆盖 0.2.0（本插件最低实测版本）");
 is(semverSatisfies("0.3.0", pkg.engines.dsh), false, "engines.dsh 不应宣称支持 0.3.0");
 

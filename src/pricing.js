@@ -44,7 +44,7 @@ export const CURRENCY_SYMBOL = { CNY: "¥", USD: "$" };
  */
 export const PRICING = {
   version: 1,
-  updatedAt: "2026-11-12",
+  updatedAt: "2026-12-01",
   unit: "per 1M tokens",
   vendors: [
     // ==================== 国内（人民币 CNY）====================
@@ -62,7 +62,7 @@ export const PRICING = {
           // 官方说明：deepseek-flash / deepseek-v4-flash / deepseek-v4-flash-vision-exp
           // 均已退役，请求由 V4.1-Flash-1017 承接并按 Flash 价计费，故归为同一档。
           // dfmodel = 本机路由组里「DeepSeek-Flash」的代号。
-          aliases: ["deepseek-flash", "deepseek-v4-flash", "deepseek-v4-flash-vision-exp", "flash"],
+          aliases: ["deepseek-flash", "deepseek-v4-flash", "deepseek-v4-flash-vision-exp", "deepseek-v4.1-flash-1017", "flash"],
           // dfmodel 是本机路由组里「DeepSeek-Flash」的代号，auto 与 qodercn 下含义一致。
           scopedAliases: ["qodercn/dfmodel", "jet-hub-qodercn/dfmodel", "auto/dfmodel"],
           label: "DeepSeek V4.1 Flash",
@@ -174,6 +174,20 @@ export const PRICING = {
       source: "https://help.aliyun.com/zh/model-studio/model-pricing",
       note: "华北2（北京）地域人民币原价。无峰谷定价；有按输入长度的阶梯价。",
       models: [
+        {
+          id: "qwen4-max",
+          // 2026-11-16 上线的通义新一代旗舰多模态模型。
+          // 路由组里 group/qwen4 与 jet-hub-*/qwen4-max 都指向它。
+          aliases: ["qwen4-max", "qwen4", "qwen-4-max", "qwen4-max-preview"],
+          scopedAliases: ["group/qwen4", "jet-hub-trae/qwen4-max"],
+          label: "Qwen4-Max",
+          // 缓存口径：官方价格页只列输入/输出，缓存单价按缓存页比例换算——
+          // 显式缓存创建 125%、显式命中 10%、隐式命中 20%。此处取显式命中 10%，
+          // 与本表其它千问模型一致。
+          peak: { input: 10, output: 30, cacheRead: 1, cacheWrite: 12.5 },
+          off: { input: 10, output: 30, cacheRead: 1, cacheWrite: 12.5 },
+          note: "0<Token≤1M 单一档，无长度阶梯。Batch 半价。qwen4-max-preview 已于 2026-11-25 下线，请求按本价计费。",
+        },
         {
           id: "qwen3.8-max",
           aliases: ["qwen3.8-max", "qwen3-8-max", "qwen3.7-max"],
@@ -498,6 +512,17 @@ export const PRICING = {
       note: "官方无 Batch 折扣、无峰谷价差、无长度分档。",
       models: [
         {
+          id: "step-5",
+          aliases: ["step-5"],
+          label: "Step 5",
+          peak: { input: 7, output: 20, cacheRead: 0.7, cacheWrite: null },
+          off: { input: 7, output: 20, cacheRead: 0.7, cacheWrite: null },
+          note:
+            "2026-11 上架的正式旗舰（非 preview 改名），与 step-5-preview 同价：7/20/0.70。" +
+            "1M 上下文、最大输出 64K、文本/图片/视频输入。官方无长度阶梯、无 Batch 折扣、无峰谷。" +
+            "未命中输入（含首次写入缓存）按未命中单价计费，故无独立 cacheWrite。",
+        },
+        {
           id: "step-5-preview",
           // 本机代号：jmodel（Qoder 中国版路由组）。
           aliases: ["step-5-preview"],
@@ -780,17 +805,33 @@ export const PRICING = {
           id: "gemini-4-carbon",
           aliases: ["gemini-4-carbon", "gemini-4carbon"],
           label: "Gemini 4 Carbon",
-          peak: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 0 },
-          off: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 0 },
-          note: "⚠ 促销价，2026-12-01 起涨为 $4/$20（cacheRead $0.20）。仅隐式缓存。上下文 1M、最大输出 65K/1M。无免费额度。取 Standard 档（另有 Batch/Flex 半价、Priority 1.8 倍）。",
+          peak: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 0 },
+          off: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 0 },
+          note: "2026-12-01 起为 $4/$20（cacheRead $0.20），此前为引导价 $2/$10/$0.10。仅隐式缓存。上下文 1M、最大输出 65K/1M。无免费额度。取 Standard 档（另有 Batch/Flex 半价、Priority 1.8 倍）。",
         },
         {
           id: "gemini-4-argon",
           aliases: ["gemini-4-argon"],
           label: "Gemini 4 Argon",
-          peak: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 0 },
-          off: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 0 },
-          note: "⚠ 促销价，2026-12-01 起涨为 $4/$20（cacheRead $0.20）。无上下文分档。",
+          peak: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 0 },
+          off: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 0 },
+          note: "2026-12-01 起为 $4/$20（cacheRead $0.20），此前为引导价 $2/$10/$0.10。仅隐式缓存。无上下文分档。",
+        },
+        {
+          id: "gemini-4-neon",
+          aliases: ["gemini-4-neon"],
+          label: "Gemini 4 Neon",
+          peak: { input: 3, output: 15, cacheRead: 0.15, cacheWrite: 0 },
+          off: { input: 3, output: 15, cacheRead: 0.15, cacheWrite: 0 },
+          note: "Standard 档 $3/$15（cacheRead $0.15），Batch 半价 $1.5/$7.5。仅隐式缓存。无免费额度。",
+        },
+        {
+          id: "gemini-4-hydrogen",
+          aliases: ["gemini-4-hydrogen"],
+          label: "Gemini 4 Hydrogen",
+          peak: { input: 1.5, output: 7.5, cacheRead: 0.075, cacheWrite: 0 },
+          off: { input: 1.5, output: 7.5, cacheRead: 0.075, cacheWrite: 0 },
+          note: "Standard 档 $1.5/$7.5（cacheRead $0.075），Batch 半价 $0.75/$3.75。仅隐式缓存。有免费额度。",
         },
         {
           id: "gemini-decision-1",
