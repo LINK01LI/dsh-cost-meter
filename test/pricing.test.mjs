@@ -327,6 +327,40 @@ const s5p = resolveModel("step-5-preview");
 eq(s5p?.model.off.input, 7, "step-5-preview 输入同为 7");
 eq(s5p?.model.off.output, 20, "step-5-preview 输出同为 20");
 
+// ---------- 12c. OpenAI GPT-6.2 与 Anthropic Fable 5.2 ----------
+console.log("[12c] GPT-6.2 系列与 Claude Fable 5.2");
+const g62a = resolveModel("gpt-6.2-astra");
+is(g62a?.model.id, "gpt-6.2-astra", "gpt-6.2-astra 已纳入");
+eq(g62a?.model.off.input, 8, "gpt-6.2-astra 输入 8");
+eq(g62a?.model.off.output, 40, "gpt-6.2-astra 输出 40");
+eq(priceSample(g62a, false, { uncachedInputTokens: 1e6, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 1e6 }).amount, 48, "astra 100万+100万 = $48");
+
+const g62s = resolveModel("gpt-6.2-sol");
+eq(g62s?.model.off.input, 2, "gpt-6.2-sol 输入 2");
+eq(g62s?.model.off.output, 10, "gpt-6.2-sol 输出 10");
+eq(priceSample(g62s, false, { uncachedInputTokens: 1e6, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 1e6 }).amount, 12, "sol 100万+100万 = $12");
+
+// Fable 5.2 的缓存读取是 0.025x 而非 0.1x，这条断言锁住倍率，避免被套用通用规则。
+const f52 = resolveModel("claude-fable-5-2");
+eq(f52?.model.off.input, 8, "Fable 5.2 输入 8");
+eq(f52?.model.off.output, 40, "Fable 5.2 输出 40");
+eq(f52?.model.off.cacheRead, 0.2, "Fable 5.2 缓存读取 0.20（0.025x，非 0.1x）");
+// Mythos 5.2 与 Fable 5.2 同规格同价，合并为一条，两个名字都要能落到同一模型。
+is(resolveModel("claude-mythos-5-2")?.model.id, "claude-fable-5-2", "Mythos 5.2 归入 Fable 5.2（同价同规格）");
+
+// ---------- 12d. 混元 Hy4 系列 ----------
+console.log("[12d] 混元 Hy4 与 Hy4 Flash");
+const hy4 = resolveModel("hy4");
+eq(hy4?.model.off.input, 6, "hy4 标准刊例价 6（限时 5 折按口径不计）");
+eq(hy4?.model.off.output, 18, "hy4 输出 18");
+eq(hy4?.model.off.cacheRead, 0.3, "hy4 缓存命中 0.3");
+
+const hy4f = resolveModel("hy4-flash");
+is(hy4f?.model.id, "hy4-flash", "hy4-flash 已纳入（混元4 轻量版）");
+eq(hy4f?.model.off.input, 0.5, "hy4-flash 输入 0.5");
+eq(hy4f?.model.off.output, 2, "hy4-flash 输出 2");
+eq(priceSample(hy4f, false, { uncachedInputTokens: 1e6, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 1e6 }).amount, 2.5, "hy4-flash 100万+100万 = ¥2.5");
+
 // ---------- 13. DSH 0.2.2 兼容性（manifest 静态契约）----------// 这些是「装得上、起得来」的硬条件，退化后 DSH 会直接拒绝安装或在页面上崩掉，
 // 所以用测试锁住，避免以后改 package.json / client.js 时无声破坏。
 console.log("[13] DSH 0.2.2 兼容性");

@@ -410,6 +410,17 @@ export const PRICING = {
             "按标准价口径不计入。",
         },
         {
+          id: "hy4-flash",
+          aliases: ["hy4-flash", "hunyuan-4-flash"],
+          label: "混元 Hy4 Flash",
+          peak: { input: 0.5, output: 2, cacheRead: 0.02, cacheWrite: null },
+          off: { input: 0.5, output: 2, cacheRead: 0.02, cacheWrite: null },
+          note:
+            "混元4 轻量版，1M 上下文、960k 最大输入、64k 最大输出。" +
+            "标准刊例价 0.5/2/缓存0.02。官方「限时 5 折」已于 2026-11-30 12:00 结束，" +
+            "故此处按标准价计，无需折价。",
+        },
+        {
           id: "hy4-preview",
           aliases: ["hy4-preview"],
           label: "混元 Hy4 Preview",
@@ -579,6 +590,26 @@ export const PRICING = {
       note: "标准价。Batch 5 折、Fast 2 倍、Ultrafast 6 倍。长上下文（>272K 输入）价格更高，未计入。",
       models: [
         {
+          id: "gpt-6.2-astra",
+          aliases: ["gpt-6.2-astra", "gpt-6.2-astra-healthcare"],
+          label: "GPT-6.2 Astra",
+          peak: { input: 8, output: 40, cacheRead: 0.4, cacheWrite: 10 },
+          off: { input: 8, output: 40, cacheRead: 0.4, cacheWrite: 10 },
+          note:
+            "2026-11-17 发布，用于重推理与编码。cacheWrite 为 30 分钟档；12 小时档 $20。" +
+            "Batch 5 折（$4/$20）。Ultrafast $24/$120（2027-03-01 前为 3 倍，之后 6 倍）。",
+        },
+        {
+          id: "gpt-6.2-sol",
+          aliases: ["gpt-6.2-sol", "gpt-6.2-sol-healthcare"],
+          label: "GPT-6.2 Sol",
+          peak: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+          off: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+          note:
+            "2026-11-17 发布，面向日常编码与 agent 工作流。cacheWrite 为 30 分钟档；12 小时档 $5。" +
+            "Batch 5 折（$1/$5）。Ultrafast $6/$30。",
+        },
+        {
           id: "gpt-6-astra",
           aliases: ["gpt-6-astra"],
           label: "GPT-6 Astra",
@@ -715,6 +746,18 @@ export const PRICING = {
       source: "https://platform.claude.com/docs/en/about-claude/pricing",
       note: "标准价。Batch 输入输出各 5 折且可与缓存叠加；无时段折扣。cacheWrite 为 5 分钟档。",
       models: [
+        {
+          id: "claude-fable-5-2",
+          // 2026-11-09 发布。Mythos 5.2 与 Fable 5.2 是同一模型的不同产品线，
+          // 规格与价格完全相同，故合并为一条、共用别名。
+          aliases: ["claude-fable-5-2", "claude-fable-5.2", "claude-mythos-5-2", "claude-mythos-5.2"],
+          label: "Claude Fable 5.2",
+          peak: { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10 },
+          off: { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10 },
+          note:
+            "缓存读取 0.025x（$0.20），写入 5 分钟档 1.25x（$10）、1 小时档 2x（$16）。" +
+            "Batch 输入输出各 5 折。Fast 模式 $16/$80。Claude Mythos 5.2 需认证，与本品同价同规格。",
+        },
         {
           id: "claude-fable-5-1",
           aliases: ["claude-fable-5-1", "claude-fable-5.1"],
