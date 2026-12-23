@@ -53,5 +53,5 @@
     "node": ">=24.9.0",
     "dsh": ">=0.2.0 <0.3.0"
   },
-  "license": "MIT"
+  "license": "SEE LICENSE IN LICENSE"
 }

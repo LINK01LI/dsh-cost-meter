@@ -3,7 +3,7 @@
 > 实时花费计量插件，用于 [DeepSeek Harness](https://github.com/deepseek-ai)（DSH）。
 > 在对话框下方状态栏的「Token 用量」与「上下文」之间，实时显示本次会话花费，并按峰谷时段与模型分别计价。
 
-![status](https://img.shields.io/badge/DSH-0.2.x-blue) ![license](https://img.shields.io/badge/license-MIT-green)
+![status](https://img.shields.io/badge/DSH-0.2.x-blue) [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](./LICENSE)
 
 ## 功能特性
 
@@ -257,4 +257,4 @@ node test/pricing.test.mjs
 
 ## License
 
-[MIT](./LICENSE)
+[MIT + NO CLAUDE License (MITNC-1.0)](./LICENSE)
