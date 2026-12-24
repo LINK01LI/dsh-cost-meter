@@ -186,6 +186,8 @@ function emptyEntry() {
      * 日期用事件 time 字段（请求创建时间）换算为 UTC+8 的日期。
      */
     byDay: {},
+    /** byDay 的 schema 版本：2 起 byDay 的模型行带 cost（按日折算金额，供「用量详情」按期统计）。 */
+    byDayVersion: 2,
   };
 }
 
@@ -219,7 +221,7 @@ function dayModelSlot(entry, date, modelKey) {
   if (entry.byDay === undefined) entry.byDay = {};
   if (entry.byDay[date] === undefined) entry.byDay[date] = {};
   if (entry.byDay[date][modelKey] === undefined) {
-    entry.byDay[date][modelKey] = { total: 0, uncached: 0, cacheRead: 0, cacheWrite: 0, output: 0, requests: 0 };
+    entry.byDay[date][modelKey] = { total: 0, uncached: 0, cacheRead: 0, cacheWrite: 0, output: 0, requests: 0, cost: 0 };
   }
   return entry.byDay[date][modelKey];
 }
@@ -344,6 +346,7 @@ function foldEvent(state, event) {
       ds.cacheWrite -= prev.buckets.cacheWriteTokens ?? 0;
       ds.output -= prev.buckets.outputTokens ?? 0;
       ds.requests -= 1;
+      ds.cost -= pCost;
     }
     state.samples -= 1;
     if (prev.unknown) state.unknownSamples -= 1;
@@ -375,6 +378,8 @@ function foldEvent(state, event) {
     ds.cacheWrite += buckets.cacheWriteTokens;
     ds.output += buckets.outputTokens;
     ds.requests += 1;
+    ds.cost += cost;
+    ds.currency = currency ?? ds.currency ?? "";
   }
 
   state.last = {
@@ -519,7 +524,7 @@ export function apply(ctx, config = {}) {
   function ensureUsageDays() {
     for (const id of Object.keys(state.sessions)) {
       const e = state.sessions[id];
-      if (e && typeof e === "object" && e.byDay === undefined) {
+      if (e && typeof e === "object" && e.byDayVersion !== 2) {
         rebuilt.delete(id);
         rebuild(id);
       }
@@ -683,7 +688,12 @@ function usageSummary(sessions, nowMs = Date.now()) {
   const weekStart = weekStartOf(today);
   const monthPrefix = today.slice(0, 7);
   const totals = { today: 0, week: 0, month: 0, total: 0 };
+  const costByCurrency = {};
   const byKey = new Map();
+  const dayMap = new Map();
+  const dayCosts = {};
+  let requests = 0;
+  let firstDate = null;
 
   const slot = (key, e) => {
     let m = byKey.get(key);
@@ -696,7 +706,7 @@ function usageSummary(sessions, nowMs = Date.now()) {
         currency: meta.currency || "",
         priced: meta.priced !== false,
         total: 0, uncached: 0, cacheRead: 0, cacheWrite: 0, output: 0,
-        requests: 0, cost: 0,
+        requests: 0, costByCurrency: {},
       };
       byKey.set(key, m);
     }
@@ -706,11 +716,6 @@ function usageSummary(sessions, nowMs = Date.now()) {
   for (const id of Object.keys(sessions || {})) {
     const e = sessions[id];
     if (!e || typeof e !== "object") continue;
-    const t = e.tokens || {};
-    totals.total += (t.uncachedInputTokens || 0) + (t.cacheReadTokens || 0) + (t.cacheWriteTokens || 0) + (t.outputTokens || 0);
-    for (const mk of Object.keys(e.byModel || {})) {
-      slot(mk, e).cost += Number(e.byModel[mk].cost) || 0;
-    }
     const bd = e.byDay || {};
     for (const date of Object.keys(bd)) {
       for (const mk of Object.keys(bd[date] || {})) {
@@ -722,15 +727,49 @@ function usageSummary(sessions, nowMs = Date.now()) {
         m.cacheWrite += r.cacheWrite || 0;
         m.output += r.output || 0;
         m.requests += r.requests || 0;
+        requests += r.requests || 0;
+
+        const cur = r.currency || m.currency || "";
+        const cost = Number(r.cost) || 0;
+        if (cur) {
+          costByCurrency[cur] = (costByCurrency[cur] || 0) + cost;
+          m.costByCurrency[cur] = (m.costByCurrency[cur] || 0) + cost;
+          if (dayCosts[date] === undefined) dayCosts[date] = {};
+          if (dayCosts[date][mk] === undefined) dayCosts[date][mk] = { cost: 0, currency: cur };
+          dayCosts[date][mk].cost += cost;
+        }
+
+        if (dayMap.get(date) === undefined) dayMap.set(date, { date, models: {} });
+        const dm = dayMap.get(date).models;
+        if (dm[mk] === undefined) dm[mk] = { total: 0, uncached: 0, cacheRead: 0, cacheWrite: 0, output: 0, requests: 0 };
+        dm[mk].total += r.total || 0;
+        dm[mk].uncached += r.uncached || 0;
+        dm[mk].cacheRead += r.cacheRead || 0;
+        dm[mk].cacheWrite += r.cacheWrite || 0;
+        dm[mk].output += r.output || 0;
+        dm[mk].requests += r.requests || 0;
+
         if (date === today) totals.today += r.total || 0;
+        totals.total += r.total || 0;
         if (date >= weekStart && date <= today) totals.week += r.total || 0;
         if (date.slice(0, 7) === monthPrefix && date <= today) totals.month += r.total || 0;
       }
     }
   }
 
-  const models = [...byKey.values()].sort((a, b) => b.total - a.total);
-  return { timeZone: "Asia/Shanghai", today, weekStart, totals, models };
+  const days = [...dayMap.values()].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  firstDate = days.length > 0 ? days[0].date : null;
+  const models = [...byKey.values()].filter((m) => m.requests > 0 || m.total > 0).sort((a, b) => b.total - a.total);
+  return {
+    timeZone: "Asia/Shanghai",
+    today, weekStart,
+    totals,
+    todayTokens: totals.today, weekTokens: totals.week, monthTokens: totals.month, totalTokens: totals.total,
+    costByCurrency,
+    requests, firstDate,
+    days, dayCosts,
+    models,
+  };
 }
 
 export { beijingAt, isPeak, kindOf, costOf, CN_HOLIDAYS, PEAK_WINDOWS, usageOf, bucketsFrom, addReplacing, foldEvent, emptyEntry, usageSummary, weekStartOf };

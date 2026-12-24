@@ -523,6 +523,42 @@ is(/\/ds-cost\/usage/.test(indexSrc), true, "host 暴露 /ds-cost/usage");
 is(/usage\.open/.test(clientSrc), true, "client 提供「统计用量」入口");
 is(/usage\.week/.test(clientSrc), true, "client 提供本周用量字段");
 
+// ---------- 15. 用量统计浮层结构、图标位置固定、jsx 调用合法性 ----------
+console.log("[15] 用量统计浮层对齐参考项目，图标/pill 位置固定，jsx 调用合法");
+is(us.weekTokens, 2000000, "usageSummary 暴露 weekTokens（本周）");
+is(us.todayTokens, 1000000, "usageSummary 暴露 todayTokens（今日）");
+is(Array.isArray(us.days), true, "usageSummary 下发 days[]（参考项目同构）");
+is(Object.keys(us.days[us.days.length - 1].models).length > 0, true, "days[].models 非空");
+is(typeof us.costByCurrency, "object", "累计金额按币种分开（costByCurrency）");
+is(/cmx-u-modal/.test(clientSrc), true, "client 有独立大浮层 cmx-u-modal");
+is(/usage\.tabOverview/.test(clientSrc), true, "client 有「活动概览」tab");
+is(/usage\.tabDetails/.test(clientSrc), true, "client 有「用量详情」tab");
+is(/cmx-u-entry/.test(clientSrc), true, "计费栏底部有固定入口行 cmx-u-entry");
+is(/name: "conversation\.composer\.dock"/.test(clientSrc) && /order: 1/.test(clientSrc), true, "pill 固定注册在 conversation.composer.dock order 1（位置不变）");
+
+// jsxRuntime.jsx(type, props, key) 的第 3 个参数只能是 key（字符串/数字），绝不能把 children 数组/对象传进第 3 参数。
+{
+  const re = /jsxRuntime\.(jsx|jsxs)\(/g;
+  let m, badJsx = 0;
+  while ((m = re.exec(clientSrc)) !== null) {
+    let i = m.index + m[0].length, depth = 0, inStr = null, args = [], cur = "";
+    for (; i < clientSrc.length; i++) {
+      const c = clientSrc[i], p = clientSrc[i - 1];
+      if (inStr) { cur += c; if (c === inStr && p !== "\\") inStr = null; continue; }
+      if (c === "'" || c === '"' || c === "`") { inStr = c; cur += c; continue; }
+      if (c === "(" || c === "[" || c === "{") { depth++; cur += c; continue; }
+      if (c === ")" && depth === 0) { args.push(cur.trim()); break; }
+      if (c === ")") { depth--; cur += c; continue; }
+      if (c === "]" || c === "}") { depth--; cur += c; continue; }
+      if (c === "," && depth === 0) { args.push(cur.trim()); cur = ""; continue; }
+      cur += c;
+    }
+    if ((args.length >= 3 && (args[2].startsWith("[") || args[2].startsWith("{"))) ||
+        (args.length === 2 && args[1].startsWith("["))) badJsx += 1;
+  }
+  is(badJsx, 0, "所有 jsx/jsxs 调用都把 children 放在 props 里（无第 3 参数传数组）");
+}
+
 console.log("");
 console.log("通过 " + pass + " 项，失败 " + fail + " 项");
 process.exit(fail === 0 ? 0 : 1);
