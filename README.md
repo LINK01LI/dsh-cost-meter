@@ -82,6 +82,8 @@ pnpm add file:/path/to/dsh-cost-meter
 
 重启 DSH 客户端后生效。
 
+更为简单的安装方式，你可以直接把这句话丢给你的大肥鱼：帮我安装插件“https://github.com/LINK01LI/dsh-cost-meter”
+
 ## 计价规则
 
 价目表维护在 **`src/pricing.js` 的 `PRICING`** 常量中（数据与逻辑分离，改价只需改数据）。
