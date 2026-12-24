@@ -44,7 +44,7 @@ export const CURRENCY_SYMBOL = { CNY: "¥", USD: "$" };
  */
 export const PRICING = {
   version: 1,
-  updatedAt: "2026-12-01",
+  updatedAt: "2026-12-24",
   unit: "per 1M tokens",
   vendors: [
     // ==================== 国内（人民币 CNY）====================
@@ -62,7 +62,7 @@ export const PRICING = {
           // 官方说明：deepseek-flash / deepseek-v4-flash / deepseek-v4-flash-vision-exp
           // 均已退役，请求由 V4.1-Flash-1017 承接并按 Flash 价计费，故归为同一档。
           // dfmodel = 本机路由组里「DeepSeek-Flash」的代号。
-          aliases: ["deepseek-flash", "deepseek-v4-flash", "deepseek-v4-flash-vision-exp", "deepseek-v4.1-flash-1017", "flash"],
+          aliases: ["deepseek-flash", "deepseek-v4-flash", "deepseek-v4-flash-vision-exp", "deepseek-v4.1-flash-1017", "deepseek-v4.1-flash-1214", "flash"],
           // dfmodel 是本机路由组里「DeepSeek-Flash」的代号，auto 与 qodercn 下含义一致。
           scopedAliases: ["qodercn/dfmodel", "jet-hub-qodercn/dfmodel", "auto/dfmodel"],
           label: "DeepSeek V4.1 Flash",
@@ -89,6 +89,16 @@ export const PRICING = {
       source: "https://docs.bigmodel.cn/cn/guide/start/pricing",
       note: "无峰谷定价；缓存按「元/百万 tokens/小时」存储计费且当前限时免费，故 cacheWrite 记 0。",
       models: [
+        {
+          id: "glm-5.4",
+          aliases: ["glm-5.4"],
+          label: "GLM-5.4",
+          // 2026-12-02 模型 API 正式开放（11-23 发布时仅有 Coding Plan，无按量价）。
+          // 官方价格页：8 / 28 / 缓存命中 2，缓存存储限时免费，无长度阶梯。
+          peak: { input: 8, output: 28, cacheRead: 2, cacheWrite: null },
+          off: { input: 8, output: 28, cacheRead: 2, cacheWrite: null },
+          note: "1M 上下文、最大输出 128K，原生支持图像/视频/文件多模态输入。无长度阶梯。",
+        },
         {
           id: "glm-5.3",
           aliases: ["glm-5.3"],
@@ -189,6 +199,17 @@ export const PRICING = {
           note: "0<Token≤1M 单一档，无长度阶梯。Batch 半价。qwen4-max-preview 已于 2026-11-25 下线，请求按本价计费。",
         },
         {
+          id: "qwen4-35b-a3b",
+          // 2026-12 上线的 Qwen4 开源版（MoE，35B 总参 / 3B 激活）。
+          // 官方价格页：0.4 / 2.4（0<Token≤1M 单一档），上下文缓存享有折扣。
+          aliases: ["qwen4-35b-a3b", "qwen4-35b"],
+          label: "Qwen4-35B-A3B",
+          // 缓存按同页规则换算：显式命中 10% = 0.04，显式创建 125% = 0.5。
+          peak: { input: 0.4, output: 2.4, cacheRead: 0.04, cacheWrite: 0.5 },
+          off: { input: 0.4, output: 2.4, cacheRead: 0.04, cacheWrite: 0.5 },
+          note: "Qwen4 开源版，无长度阶梯。",
+        },
+        {
           id: "qwen3.8-max",
           aliases: ["qwen3.8-max", "qwen3-8-max", "qwen3.7-max"],
           scopedAliases: ["qodercn/qmodel_38max", "jet-hub-qodercn/qmodel_38max", "auto/qmodel_38max"],
@@ -261,6 +282,25 @@ export const PRICING = {
       source: "https://platform.minimaxi.com/document/price",
       models: [
         {
+          id: "minimax-m4",
+          // 2026-12-03 发布的开源旗舰。本机路由组：auto/minimax-m4、workbuddy/minimax-m4、
+          // jet-hub-buddy/minimax-m4、jet-hub-trae/minimax-m4、jet-hub-qurwork/MiniMax-M4。
+          aliases: ["minimax-m4"],
+          label: "MiniMax M4",
+          // 无长度阶梯、无优先服务加价档；官方计费公式不含缓存写入项。
+          peak: { input: 5, output: 20, cacheRead: 0.3, cacheWrite: null },
+          off: { input: 5, output: 20, cacheRead: 0.3, cacheWrite: null },
+          note: "1M 上下文，统一单价。MiniMax-Internal-Model 同价 5/20/0.3。",
+        },
+        {
+          id: "minimax-m4-highspeed",
+          aliases: ["minimax-m4-highspeed", "minimax-m4-high-speed"],
+          label: "MiniMax M4 Highspeed",
+          peak: { input: 10, output: 40, cacheRead: 0.6, cacheWrite: null },
+          off: { input: 10, output: 40, cacheRead: 0.6, cacheWrite: null },
+          note: "约 2026-12-11 上线，输出速度约 2~3 倍，仅按量付费开放。",
+        },
+        {
           id: "minimax-m3.1-flash",
           // mmodel 在 qodercn 路由组下对应 MiniMax-M3.1-Flash。
           aliases: ["minimax-m3.1-flash", "m3.1-flash", "minimax-m3-1-flash"],
@@ -294,6 +334,18 @@ export const PRICING = {
       source: "https://platform.kimi.com/docs/pricing/chat",
       note: "Batch API 为标准价 60%；无峰谷差异。Kimi 有独立缓存写入计费，此处取 5 分钟档。",
       models: [
+        {
+          id: "kimi-k3.2-flash",
+          // 2026-12-22 发布。官方价目表已列出价格；页面同时标注 API 开放平台
+          // 「暂未上线，采购请联系销售」，即已公布按量价但尚未自助开通。
+          // 本机路由组：auto/kimi-k3.2-flash、workbuddy/、jet-hub-buddy/、jet-hub-trae/。
+          aliases: ["kimi-k3.2-flash", "kimi-k3-2-flash", "kimi-k3.2flash"],
+          label: "Kimi K3.2 Flash",
+          // 无长度阶梯。缓存写入按 TTL 分两档，此处取 5 分钟档（2.00）。
+          peak: { input: 2, output: 8, cacheRead: 0.04, cacheWrite: 2 },
+          off: { input: 2, output: 8, cacheRead: 0.04, cacheWrite: 2 },
+          note: "缓存写入 5 分钟档 2.00；1 小时档 4.00。全上下文统一单价，无长度阶梯。上下文 1,048,576。",
+        },
         {
           id: "kimi-k3.1-pro",
           // kmodel_latest = 本机路由组里「Kimi-K3.1-Pro」的代号。
@@ -411,7 +463,9 @@ export const PRICING = {
         },
         {
           id: "hy4-flash",
-          aliases: ["hy4-flash", "hunyuan-4-flash"],
+          // 2026-12-24 官方：Hy4 flash 静默升级为 Hy4.1 flash，但调用参数仍是 hy4-flash。
+          // 本机路由组里出现的 hy4.1-flash / hy4flash-free 都指它，一并归入。
+          aliases: ["hy4-flash", "hunyuan-4-flash", "hy4.1-flash", "hy4.1flash", "hy4flash-free"],
           label: "混元 Hy4 Flash",
           peak: { input: 0.5, output: 2, cacheRead: 0.02, cacheWrite: null },
           off: { input: 0.5, output: 2, cacheRead: 0.02, cacheWrite: null },
@@ -590,6 +644,30 @@ export const PRICING = {
       note: "标准价。Batch 5 折、Fast 2 倍、Ultrafast 6 倍。长上下文（>272K 输入）价格更高，未计入。",
       models: [
         {
+          id: "gpt-6.3-astra",
+          aliases: ["gpt-6.3-astra", "gpt-6.3-astra-healthcare"],
+          label: "GPT-6.3 Astra",
+          peak: { input: 8, output: 40, cacheRead: 0.4, cacheWrite: 10 },
+          off: { input: 8, output: 40, cacheRead: 0.4, cacheWrite: 10 },
+          tiers: [
+            { upTo: 272000, input: 8, output: 40, cacheRead: 0.4, cacheWrite: 10 },
+            { upTo: Infinity, input: 16, output: 60, cacheRead: 0.8, cacheWrite: 20 },
+          ],
+          note:
+            "2026-12-11 发布。cacheWrite 为 30 分钟档；12 小时档 $20。" +
+            ">272K 输入整单按 Long 档 $16/$60/$0.80/$20。Batch 半价；Fast 2 倍；不支持 Ultrafast/Flex。",
+        },
+        {
+          id: "gpt-6.2-cyber",
+          aliases: ["gpt-6.2-cyber"],
+          label: "GPT-6.2 Cyber",
+          peak: { input: 40, output: 200, cacheRead: 2, cacheWrite: 50 },
+          off: { input: 40, output: 200, cacheRead: 2, cacheWrite: 50 },
+          note:
+            "2026-12-21 发布，需 Daybreak Red 审批。cacheWrite 为 30 分钟档；12 小时档 $100。" +
+            "长上下文 $80/$300/$4/$100。",
+        },
+        {
           id: "gpt-6.2-astra",
           aliases: ["gpt-6.2-astra", "gpt-6.2-astra-healthcare"],
           label: "GPT-6.2 Astra",
@@ -747,6 +825,22 @@ export const PRICING = {
       note: "标准价。Batch 输入输出各 5 折且可与缓存叠加；无时段折扣。cacheWrite 为 5 分钟档。",
       models: [
         {
+          id: "claude-opus-5-6",
+          aliases: ["claude-opus-5-6", "claude-opus-5.6"],
+          label: "Claude Opus 5.6",
+          peak: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+          off: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+          note: "2026-12-21 发布。缓存读 0.05x（$0.20）、5 分钟写 $5、1 小时写 $8。Fast 模式 $8/$40。",
+        },
+        {
+          id: "claude-sonnet-5-6",
+          aliases: ["claude-sonnet-5-6", "claude-sonnet-5.6"],
+          label: "Claude Sonnet 5.6",
+          peak: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+          off: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+          note: "2026-12-21 发布。缓存读 0.05x（$0.10）、5 分钟写 $2.50、1 小时写 $4。",
+        },
+        {
           id: "claude-fable-5-2",
           // 2026-11-09 发布。Mythos 5.2 与 Fable 5.2 是同一模型的不同产品线，
           // 规格与价格完全相同，故合并为一条、共用别名。
@@ -858,7 +952,7 @@ export const PRICING = {
           label: "Gemini 4 Argon",
           peak: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 0 },
           off: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 0 },
-          note: "2026-12-01 起为 $4/$20（cacheRead $0.20），此前为引导价 $2/$10/$0.10。仅隐式缓存。无上下文分档。",
+          note: "2026-12-01 起为 $4/$20（cacheRead $0.20），此前为引导价 $2/$10/$0.10。仅隐式缓存。无上下文分档。2026-12-15 起已弃用：已有项目的请求自动路由到 gemini-4-carbon，按 Carbon 同价计费。",
         },
         {
           id: "gemini-4-neon",
@@ -875,6 +969,25 @@ export const PRICING = {
           peak: { input: 1.5, output: 7.5, cacheRead: 0.075, cacheWrite: 0 },
           off: { input: 1.5, output: 7.5, cacheRead: 0.075, cacheWrite: 0 },
           note: "Standard 档 $1.5/$7.5（cacheRead $0.075），Batch 半价 $0.75/$3.75。仅隐式缓存。有免费额度。",
+        },
+        {
+          id: "gemini-helium",
+          // 2026-12-18 GA，接替 gemini-4-hydrogen。注意官方 id 不带 "4-" 前缀。
+          aliases: ["gemini-helium", "gemini-4-helium"],
+          label: "Gemini Helium",
+          peak: { input: 1.5, output: 7.5, cacheRead: 0.075, cacheWrite: 0 },
+          off: { input: 1.5, output: 7.5, cacheRead: 0.075, cacheWrite: 0 },
+          note:
+            "2026-12-18 GA，接替 gemini-4-hydrogen。Standard $1.5/$7.5，缓存读 $0.075（仅隐式缓存）。" +
+            "缓存写目前为 0；官方公告 2027-01-12 起按 1.25x 输入价收费（$1.875）。",
+        },
+        {
+          id: "gemini-decision-2",
+          aliases: ["gemini-decision-2", "decision-2"],
+          label: "Gemini Decision 2",
+          peak: { input: 0.1, output: 0, cacheRead: 0, cacheWrite: 0 },
+          off: { input: 0.1, output: 0, cacheRead: 0, cacheWrite: 0 },
+          note: "2026-12-15 发布的多模态决策模型（Decisions API）。每题生成 0 个输出 token，只按共享输入计费。不支持缓存、不支持 Batch。",
         },
         {
           id: "gemini-decision-1",

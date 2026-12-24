@@ -60,7 +60,13 @@ function semverSatisfies(version, range) {
     if (op === ">" && !(cmp(v, bound) > 0)) return false;
     if (op === "<" && !(cmp(v, bound) < 0)) return false;
     if (op === "=" && cmp(v, bound) !== 0) return false;
-    if (op === "^" && !(cmp(v, bound) >= 0 && v.nums[0] === bound.nums[0])) return false;
+    if (op === "^") {
+      // 真正的 npm semver caret 语义：^0.3.0-rc.5 → >=0.3.0-rc.5 <0.4.0。
+      if (!(cmp(v, bound) >= 0)) return false;
+      if (bound.nums[0] > 0) { if (v.nums[0] !== bound.nums[0]) return false; }
+      else if (bound.nums[1] > 0) { if (v.nums[0] !== bound.nums[0] || v.nums[1] !== bound.nums[1]) return false; }
+      else if (v.nums[0] !== bound.nums[0] || v.nums[1] !== bound.nums[1] || v.nums[2] !== bound.nums[2]) return false;
+    }
     if (op === "~" && !(cmp(v, bound) >= 0 && v.nums[0] === bound.nums[0] && v.nums[1] === bound.nums[1])) return false;
   }
   return true;
@@ -361,23 +367,87 @@ eq(hy4f?.model.off.input, 0.5, "hy4-flash 输入 0.5");
 eq(hy4f?.model.off.output, 2, "hy4-flash 输出 2");
 eq(priceSample(hy4f, false, { uncachedInputTokens: 1e6, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 1e6 }).amount, 2.5, "hy4-flash 100万+100万 = ¥2.5");
 
-// ---------- 13. DSH 0.2.2 兼容性（manifest 静态契约）----------// 这些是「装得上、起得来」的硬条件，退化后 DSH 会直接拒绝安装或在页面上崩掉，
+// ---------- 12e. 2026-12 新模型（GLM-5.4 / Kimi K3.2 Flash / MiniMax M4）----------
+console.log("[12e] 2026-12 新模型：GLM-5.4、Kimi K3.2 Flash、MiniMax M4");
+const glm54 = resolveModel("glm-5.4");
+is(glm54?.model.id, "glm-5.4", "glm-5.4 已纳入（2026-12-02 API 开放）");
+eq(glm54?.model.off.input, 8, "glm-5.4 输入 8");
+eq(glm54?.model.off.output, 28, "glm-5.4 输出 28");
+eq(glm54?.model.off.cacheRead, 2, "glm-5.4 缓存命中 2");
+is(resolveModel("auto/glm-5.4")?.model.id, "glm-5.4", "auto/glm-5.4 可识别");
+is(resolveModel("workbuddy/glm-5.4")?.model.id, "glm-5.4", "workbuddy/glm-5.4 可识别");
+
+const k32 = resolveModel("kimi-k3.2-flash");
+is(k32?.model.id, "kimi-k3.2-flash", "kimi-k3.2-flash 已纳入");
+eq(k32?.model.off.input, 2, "kimi-k3.2-flash 输入 2");
+eq(k32?.model.off.output, 8, "kimi-k3.2-flash 输出 8");
+eq(k32?.model.off.cacheRead, 0.04, "kimi-k3.2-flash 缓存命中 0.04");
+eq(k32?.model.off.cacheWrite, 2, "kimi-k3.2-flash 缓存写（5min 档）2");
+is(resolveModel("auto/kimi-k3.2-flash")?.model.id, "kimi-k3.2-flash", "auto/kimi-k3.2-flash 可识别");
+
+const m4 = resolveModel("minimax-m4");
+is(m4?.model.id, "minimax-m4", "minimax-m4 已纳入");
+eq(m4?.model.off.input, 5, "minimax-m4 输入 5");
+eq(m4?.model.off.output, 20, "minimax-m4 输出 20");
+eq(m4?.model.off.cacheRead, 0.3, "minimax-m4 缓存读 0.3");
+is(resolveModel("MiniMax-M4")?.model.id, "minimax-m4", "MiniMax-M4 大小写不敏感");
+eq(resolveModel("minimax-m4-highspeed")?.model.off.input, 10, "minimax-m4-highspeed 输入 10");
+
+// ---------- 12f. 2026-12 海外新模型 ----------
+console.log("[12f] 2026-12 海外新模型：Gemini Helium / GPT-6.3 Astra / Claude Opus 5.6");
+const helium = resolveModel("gemini-helium");
+is(helium?.model.id, "gemini-helium", "gemini-helium 已纳入");
+eq(helium?.model.off.input, 1.5, "gemini-helium 输入 1.5");
+eq(helium?.model.off.output, 7.5, "gemini-helium 输出 7.5");
+eq(helium?.model.off.cacheRead, 0.075, "gemini-helium 缓存读 0.075");
+
+is(resolveModel("gemini-decision-2")?.model.id, "gemini-decision-2", "gemini-decision-2 已纳入");
+eq(resolveModel("gemini-decision-2")?.model.off.output, 0, "gemini-decision-2 输出为 0");
+
+const g63 = resolveModel("gpt-6.3-astra");
+is(g63?.model.id, "gpt-6.3-astra", "gpt-6.3-astra 已纳入");
+eq(g63?.model.off.input, 8, "gpt-6.3-astra 输入 8");
+eq(g63?.model.off.output, 40, "gpt-6.3-astra 输出 40");
+// >272K 输入整单按 Long 档。
+eq(priceSample(g63, false, { uncachedInputTokens: 272001, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 1e6 }).amount,
+  0.272001 * 16 + 60, "gpt-6.3-astra 超 272K 走 Long 档 16/60");
+
+is(resolveModel("claude-opus-5-6")?.model.id, "claude-opus-5-6", "claude-opus-5-6 已纳入");
+eq(resolveModel("claude-opus-5-6")?.model.off.input, 4, "claude-opus-5-6 输入 4");
+eq(resolveModel("claude-opus-5-6")?.model.off.output, 20, "claude-opus-5-6 输出 20");
+eq(resolveModel("claude-sonnet-5-6")?.model.off.input, 2, "claude-sonnet-5-6 输入 2");
+eq(resolveModel("claude-sonnet-5-6")?.model.off.output, 10, "claude-sonnet-5-6 输出 10");
+
+is(resolveModel("qwen4-35b-a3b")?.model.id, "qwen4-35b-a3b", "qwen4-35b-a3b（Qwen4 开源版）已纳入");
+eq(resolveModel("qwen4-35b-a3b")?.model.off.input, 0.4, "qwen4-35b-a3b 输入 0.4");
+eq(resolveModel("qwen4-35b-a3b")?.model.off.output, 2.4, "qwen4-35b-a3b 输出 2.4");
+is(resolveModel("deepseek-v4.1-flash-1214")?.model.id, "deepseek-v4.1-flash", "deepseek-v4.1-flash-1214 快照别名可识别");
+is(resolveModel("hy4.1-flash")?.model.id, "hy4-flash", "hy4.1-flash（Hy4 flash 显示名）归到 hy4-flash");
+
+// ---------- 13. DSH 0.3 兼容性（manifest 静态契约）----------
+// 这些是「装得上、起得来」的硬条件，退化后 DSH 会直接拒绝安装或在页面上崩掉，
 // 所以用测试锁住，避免以后改 package.json / client.js 时无声破坏。
-console.log("[13] DSH 0.2.2 兼容性");
+console.log("[13] DSH 0.3 兼容性");
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
 is(typeof pkg.engines?.dsh, "string", "manifest 必须声明 engines.dsh（DSH 优先按它判定兼容性）");
-// 0.2.2-rc.5 是当前运行版本；范围要覆盖它，同时不错误地宣称支持 0.3 以后的未知版本。
-const dshRange = semverSatisfies("0.2.2-rc.5", pkg.engines.dsh);
-is(dshRange, true, "engines.dsh 必须覆盖当前 0.2.2-rc.5");
-is(semverSatisfies("0.2.0", pkg.engines.dsh), true, "engines.dsh 应覆盖 0.2.0（本插件最低实测版本）");
-is(semverSatisfies("0.3.0", pkg.engines.dsh), false, "engines.dsh 不应宣称支持 0.3.0");
+// 0.3.0-rc.5 是当前运行版本（dsh-doc：下界照抄当前版本的预发布后缀）。
+is(semverSatisfies("0.3.0-rc.5", pkg.engines.dsh), true, "engines.dsh 必须覆盖当前 0.3.0-rc.5");
+is(semverSatisfies("0.3.0", pkg.engines.dsh), true, "engines.dsh 应覆盖 0.3.0 正式版");
+is(semverSatisfies("0.4.0", pkg.engines.dsh), false, "engines.dsh 不应宣称支持 0.4.0");
 
-// 这两个包在 0.2.2-rc.3 中已不是可解析的独立包，继续声明会让兼容性判定与解析混乱。
-for (const name of ["@deepseek-ai/dsh-client-ui-slots", "@deepseek-ai/dsh-client-ui-primitives"]) {
-  is(Object.hasOwn(pkg.peerDependencies ?? {}, name), false, "peerDependencies 不应再声明 " + name);
-  is((pkg.dsh?.client?.inject ?? []).includes(name), false, "dsh.client.inject 不应再声明 " + name);
-}
+// 0.3 重新把 ui-slots / ui-primitives 作为独立 client 包提供（0.2.2-rc.3 里曾缺失）。
+// 官方包（如 dsh-client-ui-schedule）会在 dsh.client.inject 里声明 ui-primitives；
+// 我们的 client 直接 require 它，所以也要声明回来。
+is((pkg.dsh?.client?.inject ?? []).includes("@deepseek-ai/dsh-client-ui-primitives"), true,
+  "dsh.client.inject 应重新声明 @deepseek-ai/dsh-client-ui-primitives（0.3 起它是独立包）");
+is(Object.hasOwn(pkg.peerDependencies ?? {}, "@deepseek-ai/dsh-client-ui-primitives"), false,
+  "peerDependencies 不需要再声明 ui-primitives（engines.dsh 命中后不看 peer）");
+
+// DSH 0.3 起 webServer.register 的 auth 默认 required：插件路由要显式声明 anonymous
+// 才能保持此前（0.2.x）的公开读取行为。用源码断言锁住。
+const indexSrc = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+is(/auth\s*:\s*["']anonymous["']/.test(indexSrc), true, "插件路由必须显式声明 auth: anonymous（0.3 默认 required）");
 
 // 图标：保持电池（数据库）图标优先，避免与相邻的官方 token pill 的 sparkle 重复；
 // 同时保留回退链，任一版本缺图标都不会把整个 pill 弄崩。

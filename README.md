@@ -8,7 +8,7 @@
 ## 功能特性
 
 - **实时金额**：对话进行中即时累加，数字旁有脉冲圆点提示"仍在上涨"
-- **多厂商计价**：内置 13 家厂商、97 个模型的价目表，国内厂商计人民币、国外厂商计美元
+- **多厂商计价**：内置 13 家厂商、108 个模型的价目表，国内厂商计人民币、国外厂商计美元
 - **逐样本按模型计费**：每个采样用**自身携带的** `message.source.model` 定价，
   同一会话中途切换模型也能分别准确计费，面板按模型分行展示
 - **峰谷分价**：按每次采样**自身时间戳**判定高峰/空闲（目前 DeepSeek 适用），跨时段会话可精确拆分
@@ -30,7 +30,7 @@
 
 ## 安装
 
-> 要求：Node.js ≥ 24.9，DSH `>=0.2.0 <0.3.0`（内核 `0.2.2-rc.5` 已验证）
+> 要求：Node.js ≥ 24.9，DSH `^0.3.0-rc.5`（内核 `0.3.0-rc.5` 已验证）
 
 ```bash
 # 在你的 DSH profile 目录下（例如 ~/.dsh/profiles/desktop）
@@ -212,11 +212,41 @@ node test/pricing.test.mjs
 
 | DSH 内核 | 状态 |
 |---|---|
-| 0.2.2-rc.5 | ✅ 已验证（当前） |
+| 0.3.0-rc.5 | ✅ 已验证（当前） |
+| 0.2.2-rc.5 | ✅ 已验证（历史版本，0.3 起不再声明支持） |
 | 0.2.2-rc.3 | ✅ 已验证 |
 | 0.2.1-rc.5 | ✅ 已验证 |
 | 0.2.1-rc.2 | ✅ 已验证 |
 | 0.2.0-rc.2 | ✅ 已验证 |
+
+### 适配 DSH 0.3 与 2026-12 价目表更新（0.3.0，2026-12-24）
+
+**DSH 0.3 适配**
+
+- `engines.dsh` 改为 `^0.3.0-rc.5`（下界用当前运行版本，含预发布后缀）
+- DSH 0.3 起 `webServer.register` 的 `auth` 默认为 `required`：此前（0.2.x）
+  未声明 auth 的插件路由变成 401。5 条 `/ds-cost/*` 路由**显式声明
+  `auth: "anonymous"`** 恢复原行为（仍受 Host/Origin 来源检查约束）
+- 0.3 重新把 `dsh-client-ui-slots` / `dsh-client-ui-primitives` 作为独立
+  client 包提供；`dsh.client.inject` 重新声明 `@deepseek-ai/dsh-client-ui-primitives`
+- 0.3 的 `assistant/message` 仍带 `source.provider/model` 与 `usage`
+  （`inputTokens/outputTokens/cacheReadTokens/cacheWriteTokens`），
+  事件监听与计价逻辑不变；`conversation.composer.dock` 插槽仍在
+
+**2026-12 价目表（97 → 108 个模型）**
+
+- **GLM-5.4** 2026-12-02 API 开放，¥8/¥28/缓存命中 2，无长度阶梯
+- **Kimi K3.2 Flash** 2026-12-22 公布按量价：¥2/¥8/缓存读 ¥0.04/写 5min ¥2
+- **MiniMax M4** 2026-12-03 发布：¥5/¥20/缓存读 ¥0.3；另 **M4 Highspeed** ¥10/¥40/¥0.6
+- **Gemini Helium** 2026-12-18 GA：$1.5/$7.5/$0.075（接替 `gemini-4-hydrogen`）
+- **Gemini Decision 2** 2026-12-15：$0.10 输入，输出 0
+- **GPT-6.3 Astra** 2026-12-11：$8/$40/$0.4/写 $10；>272K 输入走 Long 档 $16/$60
+- **GPT-6.2 Cyber** 2026-12-21（需审批）：$40/$200
+- **Claude Opus 5.6 / Sonnet 5.6** 2026-12-21：$4/$20 与 $2/$10
+- **Qwen4-35B-A3B**（Qwen4 开源版）：¥0.4/¥2.4
+- **别名** `deepseek-v4.1-flash-1214`（V4.1-Flash-1214 快照，价格不变）
+  与 `hy4.1-flash`（Hy4 flash 显示名，调用 id 仍 `hy4-flash`）
+- Gemini 4 Argon 2026-12-15 起弃用，请求自动路由到 Carbon（同价）
 
 ### 0.2.2 价目表更新（0.2.2，2026-12-01）
 

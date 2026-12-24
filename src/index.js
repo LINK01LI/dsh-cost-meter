@@ -498,10 +498,13 @@ export function apply(ctx, config = {}) {
   });
 
   // ---- HTTP 路由：浏览器半边读取 ----
+  // DSH 0.3 起 webServer.register 的 auth 默认变为 'required'：此前（0.2.x）
+  // 未声明 auth 的路由是公开的。这里显式声明 anonymous，保持原有行为
+  // （仍受 DSH 的 Host/Origin 来源检查约束）；否则无 cookie 的调用会 401。
   ctx.inject(["webServer"], (webCtx) => {
     const route = (p, handler) => {
       webCtx.effect(
-        () => webCtx.webServer.register({ kind: "exact", path: p, handler }),
+        () => webCtx.webServer.register({ kind: "exact", path: p, handler, auth: "anonymous" }),
         "cost-meter: route " + p,
       );
     };
