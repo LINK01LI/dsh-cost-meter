@@ -517,6 +517,7 @@ window.__ModuleLoader__.load({
       const [anchor, setAnchor] = react.useState(null);
       const [disabled, setDisabled] = react.useState([]);
       const [hover, setHover] = react.useState(null);
+      const selRowRef = react.useRef(null);
 
       const load = () => {
         setLoading(true);
@@ -760,7 +761,7 @@ window.__ModuleLoader__.load({
                 ] }),
               ] }),
 
-              jsxRuntime.jsxs("div", { className: "cmx-u-selected", children: [
+              jsxRuntime.jsxs("div", { className: "cmx-u-selected", ref: selRowRef, style: { display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid var(--dsw-alias-border-l1, #333)", paddingTop: "12px", marginTop: "8px" }, children: [
                 jsxRuntime.jsxs("div", { children: [
                   jsxRuntime.jsx("div", { className: "cmx-u-seltitle", children: uBucketLabel(selBucket) }),
                   jsxRuntime.jsx("div", { className: "cmx-u-muted", children: `${uFull(selBucket.total)} Token · ${uFull(selBucket.requests)} ${t("usage.requests")}` }),
@@ -939,36 +940,59 @@ window.__ModuleLoader__.load({
         jsxRuntime.jsx("span", { children: "Asia/Shanghai · " + (loading ? t("usage.loading") : t("usage.local")) }),
       ] });
 
-      // 热力图 tooltip（与截图 3 一致：日期 / 总 Token / 请求数 / 各模型占比）
+      // 详情浮框：固定 356px 宽（同参考），portal 挂到 document.body 不被 modal 裁切或挤压；
+      // 位置固定在 Token 活动热力图下方的空白区域（selected 行下面），绝不遮挡热力图。
       let tipNode = null;
       if (hover && hover.b) {
         const b = hover.b;
-        const left = Math.min(window.innerWidth - 320, Math.max(12, hover.x - 120));
-        const top = Math.max(12, hover.y - 20 - (b.models ? Object.keys(b.models).length * 24 : 0));
+        const rect = selRowRef.current ? selRowRef.current.getBoundingClientRect() : null;
+        const left = rect ? rect.left : 220;
+        const top = rect ? rect.bottom + 12 : 760;
+        const tipBoxStyle = {
+          position: "fixed", left: left, top: top, width: "356px", boxSizing: "border-box",
+          zIndex: 2147483647, pointerEvents: "none",
+          backgroundColor: "var(--dsw-specific-menu-solid, #2b2b2e)",
+          border: "1px solid var(--dsw-alias-border-l2, #454548)", borderRadius: "12px",
+          boxShadow: "0 10px 32px rgba(0,0,0,0.45)", padding: "12px 16px",
+          color: "var(--dsw-alias-label-primary, #ededed)", fontSize: "13px", lineHeight: "1.5",
+          fontVariantNumeric: "tabular-nums", fontFamily: "inherit",
+        };
+        const tipLabelStyle = { fontSize: "13px", color: "var(--dsw-alias-label-tertiary, #a8a8a8)", whiteSpace: "nowrap" };
+        const tipTotalStyle = { fontSize: "18px", fontWeight: 650, margin: "4px 0 3px", whiteSpace: "nowrap", color: "var(--dsw-alias-label-primary, #f0f0f0)" };
+        const rowStyle = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", padding: "6px 0 2px", whiteSpace: "nowrap" };
+        const dotStyle = (color) => ({ width: "8px", height: "8px", borderRadius: "50%", display: "inline-block", background: color, marginRight: "7px", flex: "none" });
+
         if (hover.type === "heat") {
-          const rows = Object.keys(b.models || {}).filter((k) => (b.models[k].total || 0) > 0).sort((a, c) => b.models[c].total - b.models[a].total);
-          tipNode = jsxRuntime.jsxs("div", { className: "cmx-u-tip", style: { left, top }, children: [
-            jsxRuntime.jsx("div", { className: "cmx-u-muteds", children: uBucketLabel(b) }),
-            jsxRuntime.jsx("div", { className: "cmx-u-tiptotal", children: `${uFull(b.total)} Token` }),
-            jsxRuntime.jsx("div", { className: "cmx-u-muteds", children: `${uFull(b.requests)} ${t("usage.requests")}` }),
-            ...rows.map((mk, i) => jsxRuntime.jsxs("div", { className: "cmx-u-tiprow", children: [
-              jsxRuntime.jsxs("span", { children: [jsxRuntime.jsx("i", { className: "cmx-u-dot", style: { background: colorOf(mk), marginRight: "6px" } }), nameOf(mk)] }),
-              jsxRuntime.jsx("span", { children: `${uCompact(b.models[mk].total)} ` + (b.total ? (b.models[mk].total / b.total * 100).toFixed(1) + "%" : "0%") }),
-            ] }, "tr" + i)),
+          const allRows = Object.keys(b.models || {}).filter((k) => (b.models[k].total || 0) > 0).sort((a, c) => b.models[c].total - b.models[a].total);
+          const rows = allRows.slice(0, 6);
+          const rest = allRows.slice(6);
+          const restTotal = rest.reduce((s, k) => s + (b.models[k].total || 0), 0);
+          const renderRow = (label, val, color, key) => jsxRuntime.jsxs("div", { style: rowStyle, children: [
+            jsxRuntime.jsxs("span", { style: { display: "inline-flex", alignItems: "center", minWidth: 0, overflow: "hidden", whiteSpace: "nowrap" }, children: [
+              jsxRuntime.jsx("i", { style: dotStyle(color) }),
+              jsxRuntime.jsx("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: label }),
+            ] }),
+            jsxRuntime.jsx("span", { style: { whiteSpace: "nowrap", flex: "none", marginLeft: "auto" }, children: `${uCompact(val)}  ${b.total ? (val / b.total * 100).toFixed(1) + "%" : "0%"}` }),
+          ] }, key);
+          tipNode = jsxRuntime.jsxs("div", { style: tipBoxStyle, children: [
+            jsxRuntime.jsx("div", { style: tipLabelStyle, children: uBucketLabel(b) }),
+            jsxRuntime.jsx("div", { style: tipTotalStyle, children: `${uFull(b.total)} Token` }),
+            jsxRuntime.jsx("div", { style: { ...tipLabelStyle, marginBottom: "6px" }, children: `${uFull(b.requests)} ${t("usage.requests")}` }),
+            ...rows.map((mk, i) => renderRow(nameOf(mk), b.models[mk].total || 0, colorOf(mk), "tr" + i)),
+            ...(rest.length > 0 ? [renderRow(t("lang") === "en" ? `Other ${rest.length}` : `其他 ${rest.length} 个模型`, restTotal, "#8d8d86", "rest")] : []),
           ] });
         } else {
           const s = monoSplit(b);
-          tipNode = jsxRuntime.jsxs("div", { className: "cmx-u-tip", style: { left, top }, children: [
-            jsxRuntime.jsx("div", { className: "cmx-u-muteds", children: uBucketLabel(b) }),
-            jsxRuntime.jsx("div", { className: "cmx-u-tiptotal", children: `${uFull(b.total)} Token` }),
-            jsxRuntime.jsx("div", { className: "cmx-u-muteds", children: `${uFull(b.requests)} ${t("usage.requests")}` }),
-            jsxRuntime.jsxs("div", { className: "cmx-u-tiprow", children: [jsxRuntime.jsx("span", { children: t("usage.fresh") }), jsxRuntime.jsx("span", { children: uCompact(s.fresh) })] }),
-            jsxRuntime.jsxs("div", { className: "cmx-u-tiprow", children: [jsxRuntime.jsx("span", { children: t("usage.cacheRead") }), jsxRuntime.jsx("span", { children: uCompact(s.cache) })] }),
+          tipNode = jsxRuntime.jsxs("div", { style: tipBoxStyle, children: [
+            jsxRuntime.jsx("div", { style: tipLabelStyle, children: uBucketLabel(b) }),
+            jsxRuntime.jsx("div", { style: tipTotalStyle, children: `${uFull(b.total)} Token` }),
+            jsxRuntime.jsx("div", { style: { ...tipLabelStyle, marginBottom: "6px" }, children: `${uFull(b.requests)} ${t("usage.requests")}` }),
+            jsxRuntime.jsxs("div", { style: rowStyle, children: [jsxRuntime.jsx("span", { children: t("usage.fresh") }), jsxRuntime.jsx("span", { children: uCompact(s.fresh) })] }),
+            jsxRuntime.jsxs("div", { style: rowStyle, children: [jsxRuntime.jsx("span", { children: t("usage.cacheRead") }), jsxRuntime.jsx("span", { children: uCompact(s.cache) })] }),
           ] });
         }
       }
-
-      return react_dom.createPortal(
+      const modalPortal = react_dom.createPortal(
         jsxRuntime.jsxs("div", {
           className: "cmx-u-backdrop",
           style: { position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 2147483647, background: "rgba(0,0,0,0.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: "32px", boxSizing: "border-box", overflow: "hidden" },
@@ -993,13 +1017,16 @@ window.__ModuleLoader__.load({
                 jsxRuntime.jsx("button", { type: "button", "aria-selected": tab === "details", style: { cursor: "pointer", border: "0", background: "transparent", padding: "0 2px 10px", fontSize: "13px", fontFamily: "inherit", color: tab === "details" ? "var(--dsw-alias-label-primary,#fff)" : "var(--dsw-alias-label-tertiary,#999)", fontWeight: tab === "details" ? 600 : 400, borderBottom: tab === "details" ? "2px solid #f5a524" : "2px solid transparent" }, onClick: () => { setTab("details"); setHover(null); }, children: t("usage.tabDetails") }),
               ] }) }),
               jsxRuntime.jsx("div", { className: "cmx-u-body", style: { flex: "1 1 auto", minHeight: 0, overflowY: "auto", overflowX: "hidden", padding: "0 26px 14px", display: "flex", flexDirection: "column", boxSizing: "border-box" }, children: [bodyContent, footer] }),
-              tipNode,
               ],
             }),
           ],
         }),
         document.body,
       );
+      return jsxRuntime.jsxs(react.Fragment, { children: [
+        modalPortal,
+        tipNode ? react_dom.createPortal(tipNode, document.body) : null,
+      ] });
     }
 
     function beijingTodayStr() {
