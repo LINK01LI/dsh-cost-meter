@@ -101,6 +101,7 @@ window.__ModuleLoader__.load({
       "usage.uncached": "未缓存输入",
       "usage.output": "输出",
       "usage.cacheRate": "缓存率",
+      "usage.hitCache": "缓存命中",
       "usage.cost": "换算金额",
       "usage.noData": "所选时段暂无用量记录",
       "usage.loading": "正在汇总用量…",
@@ -184,6 +185,7 @@ window.__ModuleLoader__.load({
       "usage.uncached": "Uncached input",
       "usage.output": "Output",
       "usage.cacheRate": "Cache hit",
+      "usage.hitCache": "Cache hit",
       "usage.cost": "Est. cost",
       "usage.noData": "No usage recorded in this period",
       "usage.loading": "Calculating…",
@@ -674,7 +676,7 @@ window.__ModuleLoader__.load({
       const colorOf = (k) => { const idx = Math.max(0, legendModels.indexOf(k)); return LEGEND_COLORS[idx % LEGEND_COLORS.length]; };
 
       const showHeatTip = (e, b) => { setHover({ type: "heat", b, x: e.clientX, y: e.clientY }); };
-      const showMonoTip = (e, b, mk) => { setHover({ type: "mono", b, mk, x: e.clientX, y: e.clientY }); };
+      const showMonoTip = (e, b, idx, mk) => { setHover({ type: "mono", b, i: idx, mk: mk || null, x: e.clientX, y: e.clientY }); };
 
       const segBtn = (on) => ({ cursor: "pointer", border: "0", borderRadius: "5px", padding: "4px 12px", fontSize: "11px", fontFamily: "inherit", background: on ? "var(--dsw-alias-interactive-bg-active, rgba(245,165,36,0.22))" : "transparent", color: on ? "var(--dsw-alias-label-primary,#fff)" : "var(--dsw-alias-label-tertiary,#999)", fontWeight: on ? 600 : 400 });
       const inlineGrid = { display: "grid", gridTemplateColumns: "repeat(6, minmax(0, 1fr))", borderBottom: "1px solid var(--dsw-alias-border-l1, #333)", padding: "12px 0", marginBottom: "14px", width: "100%", boxSizing: "border-box" };
@@ -813,7 +815,7 @@ window.__ModuleLoader__.load({
 
               !hasAnyBucket ? jsxRuntime.jsx("div", { className: "cmx-u-empty", children: t("usage.noData") }) :
               jsxRuntime.jsxs(react.Fragment, { children: [
-                // 冰山图
+                // 冰山图（图 01/02：水线上新增、水线下缓存读取，上下同一比例尺）
                 jsxRuntime.jsxs("div", { className: "cmx-u-monohead", children: [
                   jsxRuntime.jsxs("div", { children: [
                     jsxRuntime.jsx("strong", { children: (period === "day" ? t("usage.perDay") : period === "week" ? t("usage.perWeek") : t("usage.perMonth")) + " Token · " + t("usage.iceberg") }),
@@ -827,19 +829,26 @@ window.__ModuleLoader__.load({
                 jsxRuntime.jsxs("svg", {
                   className: "cmx-u-svg", viewBox: `0 0 ${W} ${H}`, role: "img",
                   children: [
+                    // 悬停列的竖向高亮背景带
+                    hover && hover.type === "mono" && hover.i !== undefined && hover.i < n
+                      ? jsxRuntime.jsx("rect", { x: L + hover.i * cell, y: 0, width: cell, height: H, fill: "rgba(245,165,36,0.11)" }, "hband")
+                      : null,
+                    // 新增部分（柱）：高亮列橙色
                     ...splits.map((s, i) => s.fresh > 0 ? jsxRuntime.jsx("path", {
                       d: roundEnd(cx(i) - bw / 2, wl - G - Math.max(1.5, s.fresh * kScale), bw, Math.max(1.5, s.fresh * kScale), 3, true),
-                      fill: hover && hover.b && hover.b.from === buckets[i].from ? "var(--dsw-alias-state-warn-primary,#f5a524)" : "var(--dsw-alias-label-primary)",
+                      fill: hover && hover.type === "mono" && hover.i === i ? "#f5a524" : "var(--dsw-alias-label-primary)",
                     }, "f" + i) : null),
+                    // 缓存部分（斜线 + 描边）：高亮列橙色
                     ...splits.map((s, i) => {
                       if (s.cache <= 0) return null;
+                      const isHot = hover && hover.type === "mono" && hover.i === i;
                       const hc = Math.max(1.5, s.cache * kScale), y0 = wl + G, x = cx(i) - bw / 2;
                       return jsxRuntime.jsxs(react.Fragment, { children: [
-                        jsxRuntime.jsx("path", { d: roundEnd(x, y0, bw, hc, 3, false), fill: "none", stroke: "var(--dsw-alias-label-tertiary)" }, "cb" + i),
-                        jsxRuntime.jsx("path", { d: hatchPath(x + 0.8, y0, x + bw - 0.8, y0 + hc - 0.8), fill: "none", stroke: "var(--dsw-alias-label-secondary)", strokeWidth: "1.1" }, "ch" + i),
+                        jsxRuntime.jsx("path", { d: roundEnd(x, y0, bw, hc, 3, false), fill: isHot ? "rgba(245,165,36,0.14)" : "none", stroke: isHot ? "#f5a524" : "var(--dsw-alias-label-tertiary)" }, "cb" + i),
+                        jsxRuntime.jsx("path", { d: hatchPath(x + 0.8, y0, x + bw - 0.8, y0 + hc - 0.8), fill: "none", stroke: isHot ? "#f5a524" : "var(--dsw-alias-label-secondary)", strokeWidth: "1.1" }, "ch" + i),
                       ] }, "c" + i);
                     }),
-                    // 网格与坐标文字
+                    // 横网格刻度
                     ...(() => {
                       const ticks = [];
                       const tf = niceStep(maxFresh);
@@ -850,55 +859,86 @@ window.__ModuleLoader__.load({
                         jsxRuntime.jsx("line", { x1: L, x2: L + plotW, y1: tk.y, y2: tk.y, stroke: "var(--dsw-alias-border-l1, #333)" }),
                         jsxRuntime.jsx("text", { x: L - 8, y: tk.y + 3.5, textAnchor: "end", className: "cmx-u-svgt", children: uCompact(tk.v) }),
                       ] }, tk.key));
-                    })(),                    jsxRuntime.jsx("line", { x1: L - 4, x2: L + plotW + 4, y1: wl, y2: wl, stroke: "var(--dsw-alias-label-primary)", strokeWidth: "1.2" }, "water"),
+                    })(),
+                    jsxRuntime.jsx("line", { x1: L - 4, x2: L + plotW + 4, y1: wl, y2: wl, stroke: "var(--dsw-alias-label-primary)", strokeWidth: "1.2" }, "water"),
                     jsxRuntime.jsx("text", { x: L - 8, y: wl + 3.5, textAnchor: "end", className: "cmx-u-svgt", children: "0" }, "zero"),
-                    jsxRuntime.jsx("text", { x: 2, y: wl - (wl - topPad) / 2, className: "cmx-u-svgt cmx-u-svgt-strong", children: t("usage.fresh") }, "lblfresh"),
-                    jsxRuntime.jsx("text", { x: 2, y: wl + (bottom - wl) / 2, className: "cmx-u-svgt", children: t("usage.cacheRead") }, "lblcache"),
+                    jsxRuntime.jsx("text", { x: 2, y: wl - (wl - topPad) / 2 - 2, style: { fontSize: "11px", fontWeight: 600 }, fill: "var(--dsw-alias-label-primary)", children: t("usage.fresh") }, "lblfresh"),
+                    jsxRuntime.jsx("text", { x: 2, y: wl + (bottom - wl) / 2 - 4, style: { fontSize: "11px", fontWeight: 600 }, fill: "var(--dsw-alias-label-primary)", children: t("usage.cacheRead") }, "lblcache"),
+                    jsxRuntime.jsx("text", { x: 2, y: wl + (bottom - wl) / 2 + 11, style: { fontSize: "10px" }, fill: "var(--dsw-alias-label-tertiary)", children: t("lang") === "en" ? "Cached input" : "命中缓存的输入" }, "lblcacheSub"),
                     buckets.map((b, i) => b.total > 0 ? null : (b.from <= today ? jsxRuntime.jsx("circle", { cx: cx(i), cy: wl, r: 2.2, fill: "none", stroke: "var(--dsw-alias-label-tertiary)" }, "rest" + i) : null)),
-                    jsxRuntime.jsx("text", { x: L + plotW + 10, y: wl - 6, className: "cmx-u-svgt cmx-u-svgt-strong", children: t("usage.fresh") + " " + monoPct(sumFresh, grand) }, "sideF"),
-                    jsxRuntime.jsx("text", { x: L + plotW + 10, y: wl + 16, className: "cmx-u-svgt cmx-u-svgt-strong", children: t("usage.cacheShort") + " " + monoPct(sumCache, grand) }, "sideC"),
+                    jsxRuntime.jsx("text", { x: L + plotW + 10, y: wl - 6, style: { fontSize: "11px", fontWeight: 600 }, fill: "var(--dsw-alias-label-primary)", children: t("usage.fresh") + " " + monoPct(sumFresh, grand) }, "sideF"),
+                    jsxRuntime.jsx("text", { x: L + plotW + 10, y: wl + 16, style: { fontSize: "11px", fontWeight: 600 }, fill: "var(--dsw-alias-label-primary)", children: t("usage.cacheShort") + " " + monoPct(sumCache, grand) }, "sideC"),
                     (() => {
                       let peak = 0;
                       buckets.forEach((b, i) => { if (b.total > buckets[peak].total) peak = i; });
-                      return jsxRuntime.jsx("text", { x: cx(peak), y: Math.max(10, wl - G - Math.max(1.5, splits[peak].fresh * kScale) - 7), textAnchor: "middle", className: "cmx-u-svgt", children: t("usage.peak") + " " + uCompact(buckets[peak].total) }, "peak");
+                      const isHotP = hover && hover.type === "mono" && hover.i === peak;
+                      return jsxRuntime.jsx("text", { x: cx(peak), y: Math.max(10, wl - G - Math.max(1.5, splits[peak].fresh * kScale) - 7), textAnchor: "middle", style: { fontSize: "11px", fontWeight: isHotP ? 600 : 400 }, fill: isHotP ? "#f5a524" : "var(--dsw-alias-label-primary)", children: t("usage.peak") + " " + uCompact(buckets[peak].total) }, "peak");
                     })(),
-                    ...buckets.map((b, i) => jsxRuntime.jsx("text", { x: cx(i), y: bottom + 18, textAnchor: "middle", className: "cmx-u-svgt" + (monoTick(i) ? "" : " cmx-u-dim"), children: monoLabel(b, i) }, "x" + i)),
+                    ...buckets.map((b, i) => {
+                      const isHot = hover && hover.type === "mono" && hover.i === i;
+                      return jsxRuntime.jsx("text", {
+                        x: cx(i), y: bottom + 18, textAnchor: "middle",
+                        style: { fontSize: "10px", fontWeight: isHot ? 700 : (monoTick(i) ? 400 : 400), fill: isHot ? "#f5a524" : "var(--dsw-alias-label-tertiary)", opacity: isHot || monoTick(i) ? 1 : 0.45 },
+                        children: monoLabel(b, i),
+                      }, "x" + i);
+                    }),
                     ...buckets.map((b, i) => jsxRuntime.jsx("rect", {
                       x: L + i * cell, y: 0, width: cell, height: H, fill: "transparent",
-                      onMouseEnter: (e) => showMonoTip(e, b), onMouseLeave: () => setHover(null),
+                      onMouseEnter: (e) => showMonoTip(e, b, i), onMouseMove: (e) => showMonoTip(e, b, i), onMouseLeave: () => setHover(null),
                     }, "hit" + i)),
                   ],
                 }),
 
-                // 模型 × 时间 打孔卡
-                jsxRuntime.jsxs("div", { className: "cmx-u-monohead", style: { marginTop: "14px", paddingTop: "10px", borderTop: "1px solid var(--dsw-alias-border-l1)" }, children: [
+                // 模型 × 时间 · 打孔卡（右上带圆面积参考标尺）
+                jsxRuntime.jsxs("div", { className: "cmx-u-monohead", style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "14px", paddingTop: "10px", borderTop: "1px solid var(--dsw-alias-border-l1)" }, children: [
                   jsxRuntime.jsxs("div", { children: [
                     jsxRuntime.jsx("strong", { children: t("usage.punchTitle") }),
                     jsxRuntime.jsx("span", { className: "cmx-u-muted", children: "　" + t("usage.punchHint") }),
                   ] }),
+                  jsxRuntime.jsx("div", { style: { display: "flex", alignItems: "center", gap: "10px" }, children:
+                    [...new Set([niceStep(maxCell / 100), niceStep(maxCell / 10), niceStep(maxCell)])].filter((v) => v > 0).sort((a, b) => a - b).map((v) => {
+                      const r = Math.max(2, rOf(v));
+                      return jsxRuntime.jsxs("span", { style: { display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "10px", color: "var(--dsw-alias-label-tertiary,#aaa)" }, children: [
+                        jsxRuntime.jsx("i", { style: { width: (r * 2).toFixed(1) + "px", height: (r * 2).toFixed(1) + "px", borderRadius: "50%", background: "var(--dsw-alias-label-primary,#ddd)", display: "inline-block" } }),
+                        uCompact(v),
+                      ] }, "ref" + v);
+                    })
+                  }),
                 ] }),
                 jsxRuntime.jsxs("svg", {
                   className: "cmx-u-svg", viewBox: `0 0 ${W} ${24 + punchModels.length * ROW + 8}`, role: "img",
                   children: [
-                    ...buckets.map((b, i) => jsxRuntime.jsx("text", { x: cx(i), y: 12, textAnchor: "middle", className: "cmx-u-svgt" + (monoTick(i) ? "" : " cmx-u-dim"), children: monoLabel(b, i) }, "px" + i)),
+                    hover && hover.type === "mono" && hover.i !== undefined && hover.i < n
+                      ? jsxRuntime.jsx("rect", { x: L + hover.i * cell, y: 0, width: cell, height: 24 + punchModels.length * ROW + 8, fill: "rgba(245,165,36,0.11)" }, "pband")
+                      : null,
+                    ...buckets.map((b, i) => {
+                      const isHot = hover && hover.type === "mono" && hover.i === i;
+                      return jsxRuntime.jsx("text", {
+                        x: cx(i), y: 12, textAnchor: "middle",
+                        style: { fontSize: "10px", fontWeight: isHot ? 700 : 400, fill: isHot ? "#f5a524" : "var(--dsw-alias-label-tertiary)", opacity: isHot || monoTick(i) ? 1 : 0.45 },
+                        children: monoLabel(b, i),
+                      }, "px" + i);
+                    }),
                     jsxRuntime.jsx("text", { x: W - 2, y: 12, textAnchor: "end", className: "cmx-u-svgt", children: t("usage.sum") }, "psum"),
                     ...punchModels.map((m, j) => {
                       const yc = 22 + j * ROW + ROW / 2;
                       const lbl = nameOf(m.key).length > 16 ? nameOf(m.key).slice(0, 15) + "…" : nameOf(m.key);
                       return jsxRuntime.jsxs(react.Fragment, { children: [
-                        jsxRuntime.jsx("text", { x: 0, y: yc + 4, className: "cmx-u-svgt", children: lbl }, "pl" + m.key),
-                        jsxRuntime.jsx("text", { x: W - 2, y: yc + 3.5, textAnchor: "end", className: "cmx-u-svgt", children: uCompact(m.total) }, "pt" + m.key),
+                        jsxRuntime.jsx("text", { x: 0, y: yc + 4, style: { fontSize: "11px", fill: "var(--dsw-alias-label-primary,#ddd)" }, children: lbl }, "pl" + m.key),
+                        jsxRuntime.jsx("text", { x: W - 2, y: yc + 3.5, textAnchor: "end", style: { fontSize: "11px", fill: "var(--dsw-alias-label-tertiary,#aaa)" }, children: uCompact(m.total) }, "pt" + m.key),
                         ...buckets.map((b, i) => {
                           const v = b.models[m.key]?.total || 0;
+                          const isColHot = hover && hover.type === "mono" && hover.i === i;
+                          const fill = isColHot ? "#f5a524" : "var(--dsw-alias-label-primary)";
                           return v > 0
-                            ? jsxRuntime.jsx("circle", { cx: cx(i), cy: yc, r: rOf(v).toFixed(2), fill: colorOf(m.key), fillOpacity: hover && hover.mk && hover.mk !== m.key ? "0.25" : "0.85" }, "pc" + j + "_" + i)
+                            ? jsxRuntime.jsx("circle", { cx: cx(i), cy: yc, r: rOf(v).toFixed(2), fill, fillOpacity: isColHot ? "1" : "0.85" }, "pc" + j + "_" + i)
                             : (b.from <= today ? jsxRuntime.jsx("circle", { cx: cx(i), cy: yc, r: 1.2, fill: "var(--dsw-alias-border-l2)" }, "pz" + j + "_" + i) : null);
                         }),
                       ] }, "prow" + m.key);
                     }),
                     ...buckets.map((b, i) => jsxRuntime.jsx("rect", {
                       x: L + i * cell, y: 0, width: cell, height: 24 + punchModels.length * ROW + 8, fill: "transparent",
-                      onMouseEnter: (e) => showMonoTip(e, b), onMouseLeave: () => setHover(null),
+                      onMouseEnter: (e) => showMonoTip(e, b, i), onMouseMove: (e) => showMonoTip(e, b, i), onMouseLeave: () => setHover(null),
                     }, "phit" + i)),
                   ],
                 }),
@@ -982,13 +1022,41 @@ window.__ModuleLoader__.load({
             ...(rest.length > 0 ? [renderRow(t("lang") === "en" ? `Other ${rest.length}` : `其他 ${rest.length} 个模型`, restTotal, "#8d8d86", "rest")] : []),
           ] });
         } else {
+          // 「用量详情」悬停浮框（严格对齐图 01/02 字段与排版）
           const s = monoSplit(b);
-          tipNode = jsxRuntime.jsxs("div", { style: tipBoxStyle, children: [
+          const rs = rangeTotals(b.from, b.to, false);
+          const inpTotal = s.uncached + s.cache + s.write;
+          const hitPct = inpTotal > 0 ? (s.cache / inpTotal * 100).toFixed(1) + "%" : "—";
+          const modelRows = Object.keys(b.models || {})
+            .filter((k) => !disabledSet[k] && (b.models[k].total || 0) > 0)
+            .sort((a, c) => b.models[c].total - b.models[a].total).slice(0, 8);
+          const tipW = 304;
+          let left = hover.x + 26;
+          if (left + tipW > window.innerWidth - 16) left = hover.x - tipW - 26;
+          if (left < 12) left = 12;
+          const estH = 230 + modelRows.length * 22;
+          const top = Math.min(Math.max(14, hover.y - 110), Math.max(14, window.innerHeight - estH - 16));
+          const kvRow = (k, v, indent) => jsxRuntime.jsxs("div", { style: { display: "flex", justifyContent: "space-between", gap: "12px", padding: indent ? "1px 0 4px 12px" : "5px 0 1px", fontSize: indent ? "11px" : "12.5px", color: indent ? "var(--dsw-alias-label-tertiary,#999)" : "var(--dsw-alias-label-secondary,#ccc)", whiteSpace: "nowrap" }, children: [
+            jsxRuntime.jsx("span", { children: k }),
+            jsxRuntime.jsx("span", { style: { color: indent ? "var(--dsw-alias-label-tertiary,#999)" : "var(--dsw-alias-label-primary,#eee)", fontWeight: indent ? 400 : 500 }, children: v }),
+          ] }, indent ? "ind" + k : "kv" + k);
+          tipNode = jsxRuntime.jsxs("div", { style: { ...tipBoxStyle, width: tipW + "px", left, top }, children: [
             jsxRuntime.jsx("div", { style: tipLabelStyle, children: uBucketLabel(b) }),
             jsxRuntime.jsx("div", { style: tipTotalStyle, children: `${uFull(b.total)} Token` }),
-            jsxRuntime.jsx("div", { style: { ...tipLabelStyle, marginBottom: "6px" }, children: `${uFull(b.requests)} ${t("usage.requests")}` }),
-            jsxRuntime.jsxs("div", { style: rowStyle, children: [jsxRuntime.jsx("span", { children: t("usage.fresh") }), jsxRuntime.jsx("span", { children: uCompact(s.fresh) })] }),
-            jsxRuntime.jsxs("div", { style: rowStyle, children: [jsxRuntime.jsx("span", { children: t("usage.cacheRead") }), jsxRuntime.jsx("span", { children: uCompact(s.cache) })] }),
+            jsxRuntime.jsx("div", { style: { ...tipLabelStyle, marginBottom: "8px" }, children: `${uFull(b.requests)} ${t("usage.requests")}` }),
+            kvRow(t("usage.fresh"), uCompact(s.fresh), false),
+            kvRow((t("lang") === "en" ? "Uncached " : "未缓存 ") + uCompact(s.uncached) + (t("lang") === "en" ? " · Write " : " · 写入 ") + uCompact(s.write) + (t("lang") === "en" ? " · Out " : " · 输出 ") + uCompact(s.output), "", true),
+            kvRow(t("usage.cacheRead"), uCompact(s.cache), false),
+            kvRow(t("usage.hitCache"), hitPct, false),
+            kvRow(t("usage.cost"), rs.costByCurrency ? uCostText(rs.costByCurrency) : "—", false),
+            jsxRuntime.jsx("div", { style: { borderTop: "1px solid var(--dsw-alias-border-l1, #3a3a3a)", margin: "7px 0 3px" } }),
+            ...modelRows.map((mk) => jsxRuntime.jsxs("div", { style: { display: "flex", justifyContent: "space-between", gap: "10px", padding: "4px 0 0", fontSize: "12.5px", whiteSpace: "nowrap" }, children: [
+              jsxRuntime.jsxs("span", { style: { display: "inline-flex", alignItems: "center", minWidth: 0, overflow: "hidden" }, children: [
+                jsxRuntime.jsx("i", { style: dotStyle(colorOf(mk)) }),
+                jsxRuntime.jsx("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: nameOf(mk) }),
+              ] }),
+              jsxRuntime.jsx("span", { style: { flex: "none" }, children: uCompact(b.models[mk].total || 0) }),
+            ] }, "mr" + mk)),
           ] });
         }
       }
