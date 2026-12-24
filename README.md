@@ -3,30 +3,61 @@
 > 实时花费计量插件，用于 [DeepSeek Harness](https://github.com/deepseek-ai)（DSH）。
 > 在对话框下方状态栏的「Token 用量」与「上下文」之间，实时显示本次会话花费，并按峰谷时段与模型分别计价。
 
-![status](https://img.shields.io/badge/DSH-0.2.x-blue) [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](./LICENSE)
+![status](https://img.shields.io/badge/DSH-0.3.x-blue) [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](./LICENSE)
 
 ## 功能特性
 
-- **实时金额**：对话进行中即时累加，数字旁有脉冲圆点提示"仍在上涨"
+- **实时金额**：对话进行中即时累加，数字旁有脉冲圆点提示「仍在上涨」
 - **多厂商计价**：内置 13 家厂商、108 个模型的价目表，国内厂商计人民币、国外厂商计美元
-- **逐样本按模型计费**：每个采样用**自身携带的** `message.source.model` 定价，
-  同一会话中途切换模型也能分别准确计费，面板按模型分行展示
-- **峰谷分价**：按每次采样**自身时间戳**判定高峰/空闲（目前 DeepSeek 适用），跨时段会话可精确拆分
-- **多币种独立累计**：人民币与美元**绝不相加**，各自独立统计
+- **逐样本按模型计费**：每个采样用**自身携带的** `message.source.model` 定价，同一会话中途切换模型也能分别准确计费
+- **峰谷分价**：按每次采样**自身时间戳**判定高峰/空闲（DeepSeek 适用），跨时段会话可精确拆分
+- **多币种独立累计**：人民币与美元**绝不相加**，各自独立统计与展示
+- **用量统计大窗口**：计费栏内置「统计用量」入口，弹出独立统计窗口，提供「活动概览」（年度贡献热力图）与「用量详情」（冰山图、模型×时间打孔卡、按模型明细表）
+- **重置 = 重新计价（不丢数据）**：「重置本次会话」不会删除会话记录或 token 统计，只按当前价目表重新计算价格并刷新显示
 - **与官方 token 统计逐位一致**：复刻官方 tokenMeter 的 `addReplacing` + 重试去重 + 同 `(turn,step)` 唯一规则
-- **冷启动重建**：DSH 重启后不会重放历史事件，首次访问时从磁盘会话日志（多帧 zstd）完整重建并记录 `baselineSeq`
-- **零官方文件改动**：纯插件方式，注册到官方 `conversation.composer.dock` 槽位（order 1）
-- **点击展开明细**：按模型分项金额、高峰/空闲花费、已计量 tokens、缓存命中率、各自单价等
+- **冷启动重建**：DSH 重启后首次访问时从磁盘会话日志（多帧 zstd）完整重建并记录 `baselineSeq`
+- **零官方文件改动**：纯插件方式，固定注册到官方 `conversation.composer.dock` 槽位（order 1）
+
+## 界面预览
+
+> 以下预览图均由插件真实前端组件配合**纯虚构合成数据**渲染生成，仅用于功能展示，**不包含任何真实用户的用量、费用或配置数据**。
+
+### 1. 状态栏位置与本次会话明细
+
+电池图标 pill 固定在「Token 用量」与「上下文」之间。点击展开明细面板，可查看高峰/空闲花费、按模型分项、缓存命中率、峰谷单价与当前单价；
+面板最底部固定一行 **今日用量 / 本周用量 / 统计用量 ›**。
+
+![状态栏位置与明细面板](./docs/images/preview-panel.png)
+
+### 2. 用量统计 · 活动概览
+
+- 顶部 6 张汇总卡：**今日用量 / 本周用量 / 本月用量 / 累计用量 / 累计金额 / 预测周额度**
+- **Token 活动热力图**：支持每天 / 每周切换与年份下拉，月份与星期刻度、四档色阶、年度 Token 合计
+- 鼠标悬停任意格子时，**当日详情卡片显示在热力图下方空白区域**（总 Token、请求数、各模型 token 与占比），**不遮挡热力图**
+- 底部选中日期可点击「**查看明细**」直接跳转「用量详情」
+
+![用量统计 - 活动概览](./docs/images/preview-overview.png)
+
+### 3. 用量统计 · 用量详情
+
+- 「按模型统计」区间合计（总 Token · 请求数 · 约金额）+ `‹ 区间 ›` 翻页 + **天 / 周 / 月** 切换（天=当月按日、周=近 12 周、月=近 12 个月）
+- **模型图例**：点击可隐藏/显示对应模型，过滤结果实时作用于图表与表格
+- **冰山图**：水线以上为新增（未缓存输入 + 缓存写入 + 输出），水线以下为缓存读取，上下同一比例尺
+- **模型 × 时间打孔卡**：每行一个模型，圆面积代表 Token（右上角带圆面积参考标尺）
+- **按模型明细表**：`模型 | 总 Token | 未缓存输入 | 缓存读取 | 输出 | 缓存率 | 换算金额`
+- **悬停交互**：悬停某列时该列出现竖向高亮背景带，当前柱子/圆点/日期数字高亮，并在旁边弹出完整字段详情框（不遮挡当前高亮列）
+
+![用量统计 - 用量详情](./docs/images/preview-details.png)
 
 ## 界面位置
 
-插件挂载在官方 InputBar 的 dock 区：
+插件固定挂载在官方 InputBar 的 dock 区：
 
 ```
 [ Token 用量 pill (order 0) ] [ dsh-cost-meter (order 1) ] [ ContextMeter ]
 ```
 
-因此它**恰好**落在「token 用量」与「上下文」中间，与状态栏同排、视觉一体。
+它**恰好**落在「Token 用量」与「上下文」之间，与状态栏同排、视觉一体，位置固定不变。
 
 ## 安装
 
@@ -54,34 +85,35 @@ pnpm add file:/path/to/dsh-cost-meter
 ## 计价规则
 
 价目表维护在 **`src/pricing.js` 的 `PRICING`** 常量中（数据与逻辑分离，改价只需改数据）。
-所有价格抓取自各厂商官方定价页，**抓取日期 2026-11-09**，单位均为「每百万 tokens」。
+所有价格取自各厂商官方公开定价页（最近核对日期：**2026-12-24**），单位均为「每百万 tokens」。
 
 ### 币种约定
 
 | 类别 | 币种 | 说明 |
 |---|---|---|
-| 国内厂商 | **人民币（CNY，¥）** | 取中国站人民币原价 |
+| 国内厂商 | **人民币（CNY，¥）** | 取中国站人民币刊例价 |
 | 国外厂商 | **美元（USD，$）** | 取官方美元原价 |
 
-> 两种币种**分别累计、绝不换算相加**。面板在同时存在两种币种时，会逐币种分行显示。
+> 两种币种**分别累计、绝不换算相加**。面板与统计窗口在同时存在两种币种时，会分别列出各币种金额。
 
 ### 内置厂商一览
 
 | 厂商 | 币种 | 模型数 | 峰谷计价 |
 |---|---|---|---|
 | DeepSeek | ¥ | 2 | ✅ 有峰谷 |
-| 智谱 GLM | ¥ | 8 | — |
-| 通义千问 | ¥ | 6 | — |
-| MiniMax | ¥ | 2 | — |
-| 月之暗面 Kimi | ¥ | 6 | — |
+| 智谱 GLM | ¥ | 9 | — |
+| 通义千问 | ¥ | 8 | — |
+| MiniMax | ¥ | 4 | — |
+| 月之暗面 Kimi | ¥ | 7 | — |
 | 字节豆包 | ¥ | 4 | — |
-| 腾讯混元 | ¥ | 9 | — |
+| 腾讯混元 | ¥ | 10 | — |
 | 小米 MiMo | ¥ | 3 | — |
-| 阶跃星辰 StepFun | ¥ | 5 | — |
-| OpenAI | $ | 14 | — |
-| Anthropic | $ | 10 | — |
-| Google Gemini | $ | 12 | — |
+| 阶跃星辰 StepFun | ¥ | 6 | — |
+| OpenAI | $ | 18 | — |
+| Anthropic | $ | 13 | — |
+| Google Gemini | $ | 16 | — |
 | xAI Grok | $ | 8 | — |
+| **合计** | — | **108** | — |
 
 ### DeepSeek 峰谷价（元 / 百万 tokens）
 
@@ -97,7 +129,7 @@ pnpm add file:/path/to/dsh-cost-meter
 
 ### 长度阶梯价
 
-部分厂商按**单次请求的输入长度**分档计价（智谱、通义、MiniMax、Gemini Pro、Grok 等）。
+部分厂商按**单次请求的输入长度**分档计价（智谱、通义、MiniMax、OpenAI、Grok 等）。
 价目表中用 `tiers` 字段表达，计价时按本次采样的输入总量自动选档，例如：
 
 ```js
@@ -109,47 +141,29 @@ tiers: [
 
 ### 渠道与促销的处理口径
 
-计价**只看模型是哪个，按官方标准 API 价计费**，与调用渠道无关：
+计价**只看模型本身，统一按官方标准刊例价计费**，与外部调用渠道无关：
 
-- 渠道免费（如 CodeBuddy 的 `hy4free`）→ 仍按该模型官方标准价计，不记 0
-- 渠道打折或加价倍率 → 忽略，不用渠道价格
-- 官方限时促销（如混元 Hy4 限时 5 折至 2026-12-31）→ 按**标准刊例价**计，
-  促销信息只写进 `note` 备查
-- 官方已公布的**将来**调价（如 Gemini 4 Argon 12-01 起翻倍）→ 按**当前**价计，
-  到期后需人工更新 `PRICING`
+- 第三方渠道免费或打折 → 仍按该模型官方标准价计，不记 0
+- 第三方渠道加价倍率 → 忽略，不用渠道价格
+- 官方限时促销 → 按**标准刊例价**计，促销说明只写进模型 `note` 备查
+- 官方已公布的**将来**调价 → 按**当前已生效**价计，到期后需同步更新 `PRICING`
 
 ### 缓存写入口径
 
-`cacheWrite` 有且只有两种含义，不可混用：
+`cacheWrite` 的含义如下：
 
 | 值 | 含义 | 计价 |
 |---|---|---|
-| `0` | 官方明确**写入免费**（如 MiMo 限时免费、Kimi K2 不支持写入） | 0 |
+| `0` | 官方明确**写入免费** | 0 |
 | `null` | 官方**未单列**写入价 | 按「未命中输入」价计 |
 | 数字 | 官方有独立写入价 | 按该价计 |
 
-> 多数厂商（DeepSeek、智谱、豆包、混元、阶跃等）属于 `null`：
-> 官方明确「未命中的输入（含首次写入缓存的内容）按未命中单价计费」。
+### 完全忽略的模型与未知模型
 
-### 完全忽略的模型
-
-少数代号**不是真实在用模型**，完全不计入（不累计 token、不计入「未计价」）：
-
-| 代号 | 原因 |
-|---|---|
-| `space-bunny` | MiniMax 早期灰测模型，无官方定价 |
-| `deepseek-v4.1-flash-sg` | DeepSeek 新加坡部署变体，无独立官方定价 |
-| `lmodel` / QoDuck | 免费渠道代号，非独立模型 |
-
-名单在 `src/pricing.js` 的 `IGNORED`，每项都注明原因。
-
-### 未知模型的处理
-
-不在价目表中的模型**不猜价**：只累计 token、不产生金额，并在面板标记「未计价」。
-这样可以避免金额悄悄偏小而不被察觉。
+- 少量早期灰测模型或免费渠道专用代号不属于常规在用计费模型，完全不计入（不累计 token、不计入「未计价」），名单维护在 `src/pricing.js` 的 `IGNORED` 中。
+- 其余不在价目表中的模型**不猜价**：只累计 token、不产生金额，并在面板标记「未计价」，避免金额悄悄偏小而不被察觉。
 
 > ⚠️ 模型与价格会随时间变化。**请定期核对各厂商官方定价页**，并更新 `PRICING` 与 `updatedAt`。
-> 已知的限时价已在对应模型的 `note` 中标注（如 `gpt-5.6-sol`、`gemini-4-argon`、`gemini-3.8-flash`）。
 
 ## 工作原理
 
@@ -157,23 +171,31 @@ tiers: [
 
 - 监听 `session/event`，对 `assistant/message` 的 `usage` 采样
 - **模型识别优先级**：
-  1. `event.data.message.source.model` —— 样本自带的真实后端模型（实测 `assistant/message` 100% 携带）
-  2. `state.model` —— 由 `model/selection` / `request/context` 维护的会话级模型，仅作兜底
-- 用**该事件自身时间戳**判定高峰/空闲，按当时模型单价累加（而非"总 token × 单一单价"）
+  1. `event.data.message.source.model` —— 样本自带的真实后端模型
+  2. `state.model` —— 会话级模型选择，仅作兜底
+- 用**该事件自身时间戳**判定高峰/空闲，按当时模型单价累加，并同时记录按日按模型的 `byDay` 累计供用量统计使用
 - 累计结果持久化到 `<DSH_HOME>/cost-meter.json`（home 级，跨 profile 共享）
-- 通过 `webServer` 暴露接口
+- 通过 `webServer` 暴露 HTTP 接口
 
 ### Browser half（`client/client.js`）
 
-- 注册到 `conversation.composer.dock`（order 1）
+- 固定注册到 `conversation.composer.dock`（order 1）
 - 通过 `EventSource` 订阅 `/ds-cost/stream`（SSE），失败时 4 秒轮询回退
-- 显示金额（按币种带 ¥ / $ 符号），点击弹出明细面板，按模型分行
-- 明细面板最底部固定一行：**今日用量 / 本周用量 / 统计用量 ›**
-  （对齐参考项目 Token 用量卡片底部的「查看用量统计 ›」入口行，位置固定不变）
-- 点击「统计用量 ›」弹出**独立的「用量统计」大窗口**，包含「活动概览 / 用量详情」两个 tab
-- **「重置本次会话」= 重新计算本次会话价格**：不删除会话数据，token 统计原样保留，
-  按当前价目表重新折叠（从会话日志重建）后刷新计费栏
+- 计费栏明细面板最底部固定显示今日/本周用量与「统计用量 ›」入口
+- 点击「统计用量 ›」弹出**独立的「用量统计」大窗口**（包含「活动概览」与「用量详情」两个标签页）
+- **「重置本次会话」= 重新计算本次会话价格**：不删除会话数据，token 统计原样保留，从会话日志重新折叠后刷新计费栏
 - **不维护价目表副本**：单价一律由 host 下发（`pricing` 字段），避免两端不同步
+
+## 用量统计口径
+
+统计口径对齐参考项目（`antigrative-dashboard`）的本地用量账本：
+
+- **total = uncached input + cache read + cache write + output**（output 已含 thinking）
+- 日期按 **Asia/Shanghai**，**周一为一周起始**
+- 今日 / 本周（周一起）/ 本月（本月 1 号起）均截至今天；累计 = 全部
+- 按模型字段：总 Token / 未缓存输入 / 缓存读取 / 输出 / 缓存率 / 换算金额，其中：
+  **缓存率 = cacheRead ÷ (uncached + cacheRead + cacheWrite)**
+- 统计窗口顶部汇总的今日、本周、累计用量与「用量详情」中选中时间区间的按模型汇总均以同一口径计算
 
 ## HTTP 接口
 
@@ -183,39 +205,10 @@ tiers: [
 | GET | `/ds-cost/session?id=<sessionId>` | 单会话累计明细（含按模型分组） |
 | GET | `/ds-cost/stream?id=<sessionId>` | SSE 实时推送 |
 | GET | `/ds-cost/pricing` | 只读价目表（便于核对与调试） |
-| GET | `/ds-cost/usage` | 用量统计：按模型汇总 + 今日/本周/本月/累计 |
+| GET | `/ds-cost/usage` | 用量统计：按日按模型数据（`days[]`）+ 今日/本周/本月/累计汇总 |
 | POST | `/ds-cost/reset?id=<sessionId>` | 重新计算该会话价格（保留会话记录与 token 统计，不删除） |
 
 > 注意：`live` 字段只在 `/ds-cost/session` 与 SSE 推送中返回，`/ds-cost/state` 不含。
-
-## 用量统计（统计用量）
-
-口径对齐参考项目 antigrative-dashboard（`compat/usage-ui.cjs` / `sidecars/panel/usage-index.mjs`）：
-
-- **total = uncached input + cache read + cache write + output**（output 已含 thinking）
-- 日期按 **Asia/Shanghai**，**周一为一周起始**
-- 今日 / 本周（周一起）/ 本月（本月 1 号起）均截至今天；累计 = 全部
-- 按模型字段：总 Token / 未缓存输入 / 缓存读取 / 输出 / 缓存率
-  （cacheRead ÷ (uncached + cacheRead + cacheWrite)） / 换算金额（人民币/美元分币种显示，不相加）
-
-界面结构对齐参考项目 `usage-ui.cjs`（用户实机截图）：
-
-- **顶部 6 张汇总卡**：今日用量 / 本周用量 / 本月用量 / 累计用量 / 累计金额 / 预测周额度（无平台额度接口显示 —）
-- **活动概览**：Token 活动热力图（每天 / 每周切换 + 年份下拉，月份/星期刻度，
-  四档色阶 + 少→多图例，年度 Token 汇总），悬停弹出当日各模型占比 tooltip，
-  点击选中区间后下方显示「日期 · Token · 次请求」与「**查看明细**」（跳转用量详情）
-- **用量详情**：「按模型统计」区间合计（Token · 次请求 · 约金额）+ `‹ 区间 ›` 翻页 +
-  「天 / 周 / 月」切换（天=当月按日、周=近 12 周、月=近 12 个月）+ 模型图例点击过滤 +
-  冰山图（水线上新增、水线下缓存读取）+ 模型×时间打孔卡 + 按模型明细表
-  （模型 / 总 Token / 未缓存输入 / 缓存读取 / 输出 / 缓存率 / 换算金额）
-
-数据存在每个会话 entry 的 `byDay`（版本 `byDayVersion: 2`）：
-`{ "YYYY-MM-DD": { modelId: { total, uncached, cacheRead, cacheWrite, output, requests, cost, currency } } }`。
-旧 state 没有 `byDay` 或版本低于 2 时，首次打开「统计用量」会从会话日志重建补齐一次。
-
-**「重置本次会话」**：不再删除 `state.sessions[id]`。它会清掉「已重建」标记，
-从磁盘会话日志重新折叠该会话——**token 统计原样保留**，按当前价目表**重新计算价格**，
-然后 broadcast 刷新计费栏。
 
 ## 目录结构
 
@@ -224,7 +217,8 @@ dsh-cost-meter/
 ├── src/
 │   ├── index.js          # Host half：事件折叠 + 累计 + HTTP 接口
 │   └── pricing.js        # 价目表（PRICING）+ 模型匹配 + 计价纯函数
-├── client/client.js      # Browser half：状态栏 pill + 明细面板
+├── client/client.js      # Browser half：状态栏 pill + 明细面板 + 用量统计大窗口
+├── docs/images/          # README 预览图（虚构合成数据渲染）
 ├── test/pricing.test.mjs # 计价自测（node 直接运行，无需 DSH）
 ├── cordis.patch.yml      # 向 profile 注入插件行
 ├── package.json
@@ -238,8 +232,8 @@ dsh-cost-meter/
 node test/pricing.test.mjs
 ```
 
-覆盖模型名归一化、峰谷计价、长度阶梯价、**同会话切换模型分别计费**、
-重试替换不漂移、多币种独立、`attempt` 无 source 时回退会话级模型。
+覆盖模型名归一化、峰谷计价、长度阶梯价、同会话切换模型分别计费、重试替换不漂移、多币种独立、
+按日统计（`byDay`）与用量汇总口径、重置不删数据语义、客户端样式与 JSX 结构护栏等。
 
 ## 兼容性
 
@@ -247,88 +241,31 @@ node test/pricing.test.mjs
 
 | DSH 内核 | 状态 |
 |---|---|
-| 0.3.0-rc.5 | ✅ 已验证（当前） |
-| 0.2.2-rc.5 | ✅ 已验证（历史版本，0.3 起不再声明支持） |
-| 0.2.2-rc.3 | ✅ 已验证 |
-| 0.2.1-rc.5 | ✅ 已验证 |
-| 0.2.1-rc.2 | ✅ 已验证 |
-| 0.2.0-rc.2 | ✅ 已验证 |
-
-### 0.3.1：统计用量 + 重置改为重新计价（2026-12-24）
-
-- 计费栏明细面板新增 **「统计用量」** 入口 → 按模型汇总的 token 消耗 +
-  今日 / 本周 / 本月 / 累计用量（口径同参考项目，见「用量统计」节）
-- **「重置本次会话」** 不再 `delete state.sessions[id]`：改为从会话日志重新折叠
-  重新计算价格，token 统计与会话记录保留，并通过 broadcast 刷新计费栏
-- host 新增 `/ds-cost/usage`；`foldEvent` 增加 `byDay` 按日按模型统计
-- 测试新增第 [14] 组（byDay、usageSummary、reset 不删数据等）
-- 版本号 0.3.0 → 0.3.1
-
-### 适配 DSH 0.3 与 2026-12 价目表更新（0.3.0，2026-12-24）
-
-**DSH 0.3 适配**
-
-- `engines.dsh` 改为 `^0.3.0-rc.5`（下界用当前运行版本，含预发布后缀）
-- DSH 0.3 起 `webServer.register` 的 `auth` 默认为 `required`：此前（0.2.x）
-  未声明 auth 的插件路由变成 401。5 条 `/ds-cost/*` 路由**显式声明
-  `auth: "anonymous"`** 恢复原行为（仍受 Host/Origin 来源检查约束）
-- 0.3 重新把 `dsh-client-ui-slots` / `dsh-client-ui-primitives` 作为独立
-  client 包提供；`dsh.client.inject` 重新声明 `@deepseek-ai/dsh-client-ui-primitives`
-- 0.3 的 `assistant/message` 仍带 `source.provider/model` 与 `usage`
-  （`inputTokens/outputTokens/cacheReadTokens/cacheWriteTokens`），
-  事件监听与计价逻辑不变；`conversation.composer.dock` 插槽仍在
-
-**2026-12 价目表（97 → 108 个模型）**
-
-- **GLM-5.4** 2026-12-02 API 开放，¥8/¥28/缓存命中 2，无长度阶梯
-- **Kimi K3.2 Flash** 2026-12-22 公布按量价：¥2/¥8/缓存读 ¥0.04/写 5min ¥2
-- **MiniMax M4** 2026-12-03 发布：¥5/¥20/缓存读 ¥0.3；另 **M4 Highspeed** ¥10/¥40/¥0.6
-- **Gemini Helium** 2026-12-18 GA：$1.5/$7.5/$0.075（接替 `gemini-4-hydrogen`）
-- **Gemini Decision 2** 2026-12-15：$0.10 输入，输出 0
-- **GPT-6.3 Astra** 2026-12-11：$8/$40/$0.4/写 $10；>272K 输入走 Long 档 $16/$60
-- **GPT-6.2 Cyber** 2026-12-21（需审批）：$40/$200
-- **Claude Opus 5.6 / Sonnet 5.6** 2026-12-21：$4/$20 与 $2/$10
-- **Qwen4-35B-A3B**（Qwen4 开源版）：¥0.4/¥2.4
-- **别名** `deepseek-v4.1-flash-1214`（V4.1-Flash-1214 快照，价格不变）
-  与 `hy4.1-flash`（Hy4 flash 显示名，调用 id 仍 `hy4-flash`）
-- Gemini 4 Argon 2026-12-15 起弃用，请求自动路由到 Carbon（同价）
-
-### 0.2.2 价目表更新（0.2.2，2026-12-01）
-
-- **Gemini 4 Carbon / Argon 涨价**：2026-12-01 起由引导价 $2/$10/$0.10
-  调整为 **$4/$20/$0.20**
-- **新增 Gemini 4 Neon**（$3/$15/$0.15）与 **Gemini 4 Hydrogen**
-  （$1.5/$7.5/$0.075）
-- **新增 Qwen4-Max**（¥10/¥30，缓存命中 ¥1），2026-11-16 上线；
-  路由组代号 `group/qwen4` 可识别，`qwen4-max-preview` 已下线并归入同价
-- **新增 Step 5 正式版**（¥7/¥20/¥0.70），与 `step-5-preview` 同价
-- **新增 GPT-6.2 Astra**（$8/$40）与 **GPT-6.2 Sol**（$2/$10），2026-11-17 发布
-- **新增 Claude Fable 5.2**（$8/$40，缓存读 0.025x），
-  与 Claude Mythos 5.2 同规格同价，合并为一条
-- **新增混元 Hy4 Flash**（¥0.5/¥2/¥0.02），混元4 轻量版
-- **新增别名** `deepseek-v4.1-flash-1017`，此前该快照名会被判为未计价
-
-### 适配 DSH 0.2.2 的改动（0.2.1）
-
-- 新增 `engines.dsh: ">=0.2.0 <0.3.0"`，并把 `engines.node` 提到 `>=24.9.0`
-  （DSH 0.2.1-rc.2 起要求 Node 24）
-- 移除早已不是独立包的 `@deepseek-ai/dsh-client-ui-slots` 与
-  `@deepseek-ai/dsh-client-ui-primitives`：
-  peers 与 `dsh.client.inject` 里都不再声明，`dsh.client.inject` 改为
-  实际存在的 `dsh-client-ui-conversation`、`dsh-client-ui-chat`
-- 图标按新导出名取值：`IconSparkleRegular` → `IconSparkle` →
-  `IconDatabaseOutlineRegular` → 空 span，四级回退，任一版本缺图标都不会
-  让状态栏 pill 崩溃
-- 这些契约都写进了测试（第 `[13]` 组），以后改 manifest 或图标会立刻报警
+| 0.3.0-rc.5 | ✅ 已验证（当前声明范围） |
+| 0.2.2-rc.5 | 历史版本已验证（当前 0.3.x 版本不声明支持） |
 
 ## 已知限制
 
 - 价目表为**内置常量**，官方调价后需手动更新（`src/pricing.js` 的 `PRICING`）
 - 法定节假日表需按年维护
 - 仅统计 `assistant/message` 与 `assistant/attempt` 的 usage，不含其他计费项
-  （实测 `assistant/attempt` 均为失败尝试、不含 usage）
 - 多模态音频输入价高于文本价，本插件按文本档计价
-- 渠道代号（`hy4free`、`jmodel` 等）已映射到对应模型的官方标准价；不在价目表中的未知代号会判为未计价而非估算
+- 不在价目表及别名表中的模型会判为未计价而非估算
+- 「预测周额度」卡片依赖平台额度接口，本插件未接入，固定显示 `—`
+
+<details>
+<summary>历史更新记录</summary>
+
+### 0.3.x（2026-12）
+
+- 适配 DSH 0.3 路由 `auth` 默认 `required` 的变化，`engines.dsh` 声明 `^0.3.0-rc.5`
+- 新增「用量统计」独立大窗口（活动概览 + 用量详情），计费栏底部固定入口行
+- 「重置本次会话」改为保留数据的重新计价
+- 新增多款新模型官方刊例价：GLM-5.4、Kimi K3.2 Flash、MiniMax M4 系列、Gemini Helium / Decision 2、
+  GPT-6.3 Astra、Claude Opus 5.6 / Sonnet 5.6、Qwen4-Max / Qwen4-35B-A3B、Step 5 正式版等；
+  价目表扩充至 13 家厂商 108 个模型，Gemini 4 Carbon / Argon 按 2026-12-01 生效价更新
+
+</details>
 
 ## License
 
