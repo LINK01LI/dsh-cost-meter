@@ -13,7 +13,7 @@
  */
 import { readFileSync } from "node:fs";
 import { PRICING, priceSample, resolveModel, isIgnoredModel } from "../src/pricing.js";
-import { foldEvent, emptyEntry } from "../src/index.js";
+import { foldEvent, emptyEntry, usageSummary, weekStartOf } from "../src/index.js";
 
 /**
  * 最小 semver 范围判断，只覆盖本仓库用到的写法：
@@ -461,6 +461,67 @@ is(
   "电池图标必须排在 sparkle 之前（否则与官方 token pill 图标重复）",
 );
 is(/primitives\s*\|\|\s*\{\}/.test(clientSrc), true, "client 需对 primitives 缺失做防御");;
+
+// ---------- 14. 用量统计（参考项目 usage-ui / usage-index 口径）----------
+console.log("[14] 用量统计：byDay 按日累计、usageSummary 的今日/本周/本月/累计");
+is(weekStartOf("2026-12-24"), "2026-12-21", "周四 → 本周一 12-21");
+is(weekStartOf("2026-12-21"), "2026-12-21", "周一 → 自身");
+is(weekStartOf("2026-12-27"), "2026-12-21", "周日仍属于本周一 12-21");
+
+const daySt = emptyEntry();
+is(typeof daySt.byDay, "object", "emptyEntry 带 byDay 对象");
+seq = 0;
+const evAt = (iso, model, usage) => ({
+  seq: ++seq, type: "assistant/message", time: Date.parse(iso),
+  data: { turn: 1, step: seq, usage, message: { source: { model } } },
+});
+foldEvent(daySt, evAt("2026-12-24T04:00:00Z", "deepseek-v4.1-flash",
+  { inputTokens: 1000, outputTokens: 200, cacheReadTokens: 300, cacheWriteTokens: 0 }));
+const dd = daySt.byDay["2026-12-24"]["deepseek-v4.1-flash"];
+is(dd.total, 1500, "byDay total = uncached + cacheRead + cacheWrite + output");
+eq(dd.uncached, 1000, "byDay uncached");
+eq(dd.cacheRead, 300, "byDay cacheRead");
+eq(dd.output, 200, "byDay output");
+eq(dd.requests, 1, "byDay requests = 1");
+
+// 重试替换：byDay 也要同步回滚，不能累加两次
+const daySt2 = emptyEntry();
+seq = 0;
+const dayEv2 = (usage) => ({
+  seq: ++seq, type: "assistant/message", time: Date.parse("2026-12-24T04:00:00Z"),
+  data: { turn: 1, step: 1, usage, message: { source: { model: "deepseek-v4.1-flash" } } },
+});
+foldEvent(daySt2, dayEv2({ inputTokens: 1000000, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }));
+foldEvent(daySt2, dayEv2({ inputTokens: 2000000, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }));
+eq(daySt2.byDay["2026-12-24"]["deepseek-v4.1-flash"].total, 2000000, "重试替换后 byDay 不漂移");
+eq(daySt2.byDay["2026-12-24"]["deepseek-v4.1-flash"].requests, 1, "重试替换后 byDay requests 仍为 1");
+
+// usageSummary：今日 / 本周（周一起）/ 本月 / 累计
+const sumSt = emptyEntry();
+seq = 0;
+const u1 = { inputTokens: 1000000, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
+foldEvent(sumSt, evAt("2026-12-24T04:00:00Z", "deepseek-v4.1-flash", u1)); // 今天
+foldEvent(sumSt, evAt("2026-12-21T04:00:00Z", "deepseek-v4.1-flash", u1)); // 本周一
+foldEvent(sumSt, evAt("2026-12-20T04:00:00Z", "deepseek-v4.1-flash", u1)); // 上周日（本月）
+foldEvent(sumSt, evAt("2026-11-30T04:00:00Z", "deepseek-v4.1-flash", u1)); // 上月
+const NOW_MS = Date.parse("2026-12-24T12:00:00+08:00");
+const us = usageSummary({ s1: sumSt }, NOW_MS);
+is(us.today, "2026-12-24", "usageSummary today=2026-12-24");
+is(us.weekStart, "2026-12-21", "usageSummary weekStart=2026-12-21");
+eq(us.totals.today, 1000000, "今日用量=1M");
+eq(us.totals.week, 2000000, "本周用量=2M（周一+今天）");
+eq(us.totals.month, 3000000, "本月用量=3M");
+eq(us.totals.total, 4000000, "累计用量=4M");
+is(us.models[0].model, "deepseek-v4.1-flash", "按模型汇总含模型 id");
+eq(us.models[0].total, 4000000, "按模型汇总 total=4M");
+eq(us.models[0].uncached, 4000000, "按模型汇总 uncached");
+is(us.timeZone, "Asia/Shanghai", "时区标注 Asia/Shanghai");
+
+// 重置本次会话不再删除会话数据
+is(/delete\s+state\.sessions/.test(indexSrc), false, "reset 不再 delete state.sessions");
+is(/\/ds-cost\/usage/.test(indexSrc), true, "host 暴露 /ds-cost/usage");
+is(/usage\.open/.test(clientSrc), true, "client 提供「统计用量」入口");
+is(/usage\.week/.test(clientSrc), true, "client 提供本周用量字段");
 
 console.log("");
 console.log("通过 " + pass + " 项，失败 " + fail + " 项");

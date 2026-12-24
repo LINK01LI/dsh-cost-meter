@@ -58,6 +58,23 @@ window.__ModuleLoader__.load({
       "byModel": "按模型",
       "unpriced": "未计价",
       "multiCurrency": "多币种",
+      "usage.open": "统计用量",
+      "usage.title": "用量统计",
+      "usage.back": "返回",
+      "usage.today": "今日用量",
+      "usage.week": "本周用量",
+      "usage.month": "本月用量",
+      "usage.total": "累计用量",
+      "usage.model": "模型",
+      "usage.totalTok": "总 Token",
+      "usage.uncached": "未缓存输入",
+      "usage.cacheRead": "缓存读取",
+      "usage.output": "输出",
+      "usage.cacheRate": "缓存率",
+      "usage.cost": "换算金额",
+      "usage.loading": "统计中…",
+      "usage.failed": "用量统计不可用",
+      "usage.note": "按 UTC+8 划分，周一为一周开始",
     };
     const en = {
       "label": "Cost",
@@ -91,6 +108,23 @@ window.__ModuleLoader__.load({
       "byModel": "By model",
       "unpriced": "Unpriced",
       "multiCurrency": "Multi-currency",
+      "usage.open": "Usage stats",
+      "usage.title": "Usage stats",
+      "usage.back": "Back",
+      "usage.today": "Today",
+      "usage.week": "This week",
+      "usage.month": "This month",
+      "usage.total": "All time",
+      "usage.model": "Model",
+      "usage.totalTok": "Total tokens",
+      "usage.uncached": "Uncached input",
+      "usage.cacheRead": "Cache read",
+      "usage.output": "Output",
+      "usage.cacheRate": "Cache hit",
+      "usage.cost": "Est. cost",
+      "usage.loading": "Calculating…",
+      "usage.failed": "Usage stats unavailable",
+      "usage.note": "UTC+8 days; weeks start Monday",
     };
 
     /**
@@ -128,6 +162,14 @@ window.__ModuleLoader__.load({
       ".cmx-rule{border-top:1px solid var(--dsw-alias-border-l1);margin:8px 0 4px}",
       ".cmx-reset{cursor:pointer;background:0 0;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);color:var(--dsw-alias-label-secondary);font-size:11px;padding:2px 8px;margin-top:8px}",
       ".cmx-reset:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}",
+      ".cmx-actions{display:flex;gap:6px;align-items:center;margin-top:8px}",
+      ".cmx-actions .cmx-reset{margin-top:0}",
+      ".cmx-usage{width:min(560px,100vw - 24px)}",
+      ".cmx-usage-table{width:100%;border-collapse:collapse;font-size:11px;margin-top:2px}",
+      ".cmx-usage-table th{font-weight:500;color:var(--dsw-alias-label-tertiary);text-align:right;padding:2px 4px;white-space:nowrap}",
+      ".cmx-usage-table td{text-align:right;padding:3px 4px;font-variant-numeric:tabular-nums;white-space:nowrap;border-top:1px solid var(--dsw-alias-border-l1)}",
+      ".cmx-usage-table th:first-child,.cmx-usage-table td:first-child{text-align:left}",
+      ".cmx-usage-table td:first-child{color:var(--dsw-alias-label-primary)}",
       /* 实时累积中：数字旁的脉冲点，提示"还在涨" */
       ".cmx-live{width:5px;height:5px;border-radius:50%;background:var(--dsw-alias-state-success-primary,#30a46c);flex:none;animation:cmx-pulse 1.1s ease-in-out infinite}",
       "@keyframes cmx-pulse{0%,100%{opacity:.25;transform:scale(.85)}50%{opacity:1;transform:scale(1.15)}}",
@@ -191,6 +233,7 @@ window.__ModuleLoader__.load({
     function useCostData(sessionId, active, isRunning) {
       const [data, setData] = react.useState(null);
       const [failed, setFailed] = react.useState(false);
+      const [tick, setTick] = react.useState(0);
       // 实时链路：SSE 推送（host 每产生一笔 usage 立刻广播），
       // 无需轮询；SSE 不可用时退回 4s 轮询。
       react.useEffect(() => {
@@ -229,8 +272,82 @@ window.__ModuleLoader__.load({
           if (source !== null) { try { source.close(); } catch { /* ignore */ } }
           if (timer !== null) window.clearInterval(timer);
         };
-      }, [sessionId, active]);
-      return { data, failed, stale: false };
+      }, [sessionId, active, tick]);
+      return { data, failed, stale: false, refresh: () => setTick((n) => n + 1) };
+    }
+
+    /**
+     * 「统计用量」视图 —— 移植参考项目 usage-ui 的「用量统计」。
+     * 数据来自 host `/ds-cost/usage`：各模型 token 消耗 + 今日/本周/本月/累计。
+     */
+    function UsagePanel(props) {
+      const { t, onBack } = props;
+      const [state, setState] = react.useState({ loading: true, data: null, failed: false });
+
+      react.useEffect(() => {
+        let alive = true;
+        fetch("/ds-cost/usage", { cache: "no-store", headers: { accept: "application/json" } })
+          .then((r) => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
+          .then((j) => { if (alive) setState({ loading: false, data: j, failed: false }); })
+          .catch(() => { if (alive) setState({ loading: false, data: null, failed: true }); });
+        return () => { alive = false; };
+      }, []);
+
+      const d = state.data;
+      const totals = d?.totals ?? {};
+      const models = d?.models ?? [];
+      const full = (v) => Number(v || 0).toLocaleString("en-US");
+
+      const head = jsxRuntime.jsxs("div", { className: "cmx-head", children: [
+        react.createElement(CostIcon, { className: "cmx-ico" }),
+        react.createElement("span", { children: t("usage.title") }),
+        jsxRuntime.jsx("button", {
+          type: "button", className: "cmx-reset", style: { marginLeft: "auto" }, onClick: onBack,
+          children: t("usage.back"),
+        }),
+      ]});
+
+      if (state.loading || state.failed || d === null) {
+        return jsxRuntime.jsxs("div", { className: "cmx-panel cmx-usage", role: "dialog", children: [
+          head,
+          jsxRuntime.jsx("div", { className: "cmx-rule" }),
+          jsxRuntime.jsx("div", { className: "cmx-sub", children: state.loading ? t("usage.loading") : t("usage.failed") }),
+        ]});
+      }
+
+      const totalRows = [["usage.today", totals.today], ["usage.week", totals.week], ["usage.month", totals.month], ["usage.total", totals.total]];
+      const headCols = ["usage.model", "usage.totalTok", "usage.uncached", "usage.cacheRead", "usage.output", "usage.cacheRate", "usage.cost"];
+
+      return jsxRuntime.jsxs("div", { className: "cmx-panel cmx-usage", role: "dialog", children: [
+        head,
+        jsxRuntime.jsx("div", { className: "cmx-sub", children: t("usage.note") }),
+        jsxRuntime.jsx("div", { className: "cmx-rule" }),
+        jsxRuntime.jsx("dl", { className: "cmx-rows", children: totalRows.map(([k, v], i) =>
+          jsxRuntime.jsxs("div", { className: "cmx-row", children: [
+            react.createElement("dt", { key: "k" }, t(k)),
+            react.createElement("dd", { key: "v", title: full(v) }, compactTokens(v) + " tok"),
+          ] }, "ut" + i)) }),
+        jsxRuntime.jsx("div", { className: "cmx-rule" }),
+        jsxRuntime.jsx("div", { className: "cmx-sub", children: t("byModel") }),
+        models.length === 0 ? jsxRuntime.jsx("div", { className: "cmx-sub", children: "—" }) :
+        jsxRuntime.jsx("table", { className: "cmx-usage-table", children: [
+          jsxRuntime.jsx("thead", { children: jsxRuntime.jsx("tr", { children: headCols.map((k) =>
+            jsxRuntime.jsx("th", { children: t(k) }, k)) }) }),
+          jsxRuntime.jsx("tbody", { children: models.map((m) => {
+            const inp = (m.uncached || 0) + (m.cacheRead || 0) + (m.cacheWrite || 0);
+            const rate = inp > 0 ? m.cacheRead / inp * 100 : null;
+            return jsxRuntime.jsxs("tr", { children: [
+              jsxRuntime.jsx("td", { title: m.model, children: m.label || m.model }),
+              jsxRuntime.jsx("td", { title: full(m.total), children: compactTokens(m.total) }),
+              jsxRuntime.jsx("td", { title: full(m.uncached), children: compactTokens(m.uncached) }),
+              jsxRuntime.jsx("td", { title: full(m.cacheRead), children: compactTokens(m.cacheRead) }),
+              jsxRuntime.jsx("td", { title: full(m.output), children: compactTokens(m.output) }),
+              jsxRuntime.jsx("td", { children: rate === null ? "—" : rate.toFixed(1) + "%" }),
+              jsxRuntime.jsx("td", { children: m.priced === false ? "—" : moneyC(m.cost, m.currency) }),
+            ] }, m.model);
+          }) }),
+        ] }),
+      ]});
     }
 
     const I = primitives || {};
@@ -252,7 +369,10 @@ window.__ModuleLoader__.load({
       ?? function Fallback(props) { return react.createElement("span", props); };
 
     function Panel(props) {
-      const { data, sessionId, t, onClose } = props;
+      const { data, sessionId, t, onClose, onRefresh } = props;
+      const [view, setView] = react.useState("cost");
+      const [resetDone, setResetDone] = react.useState(false);
+      if (view === "usage") return jsxRuntime.jsx(UsagePanel, { t, onBack: () => setView("cost") });
       const entry = data?.entry ?? {};
       // 面板自身计算金额：此前误用了 CostPill 作用域里的 cost（未定义），
       // 点击展开时抛 ReferenceError，被槽位 ErrorBoundary 捕获后把整个 pill 卸载。
@@ -372,15 +492,30 @@ window.__ModuleLoader__.load({
           modelRows.length === 1 && modelRows[0].priced === false
             ? jsxRuntime.jsx("div", { className: "cmx-sub", children: t("unknown") }) : null,
 
-          react.createElement("button", {
-            type: "button",
-            className: "cmx-reset",
-            onClick: () => {
-              fetch("/ds-cost/reset?id=" + encodeURIComponent(sessionId), { method: "POST" })
-                .then(() => { onClose(); })
-                .catch(() => {});
-            },
-          }, t("reset")),
+          jsxRuntime.jsxs("div", { className: "cmx-actions", children: [
+            jsxRuntime.jsx("button", {
+              type: "button",
+              className: "cmx-reset",
+              onClick: () => setView("usage"),
+              children: t("usage.open"),
+            }),
+            react.createElement("button", {
+              type: "button",
+              className: "cmx-reset",
+              onClick: () => {
+                // 重置本次会话 = 重新计算本次会话价格：不再删除会话数据，token 统计保留。
+                fetch("/ds-cost/reset?id=" + encodeURIComponent(sessionId), { method: "POST" })
+                  .then((r) => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
+                  .then(() => {
+                    setResetDone(true);
+                    if (typeof onRefresh === "function") onRefresh();
+                  })
+                  .catch(() => {});
+              },
+            }, t("reset")),
+          ]}),
+
+          resetDone ? jsxRuntime.jsx("div", { className: "cmx-sub", children: t("reset.done") }) : null,
         ].filter(Boolean),
       });
     }
@@ -430,7 +565,7 @@ window.__ModuleLoader__.load({
       const t = typeof p.t === "function" ? p.t : (k) => k;
       // 官方会话 hook：running=true 表示本轮正在流式输出（此时花费正在累积）。
       const running = typeof p.useSession === "function" ? p.useSession((st) => st.running) : false;
-      const { data, failed } = useCostData(sessionId, sessionId !== "", running === true);
+      const { data, failed, refresh } = useCostData(sessionId, sessionId !== "", running === true);
       const ui = useUiState();
       const open = ui.open;
       const pos = ui.pos;
@@ -550,7 +685,7 @@ window.__ModuleLoader__.load({
                 style: pos === null
                   ? { left: "8px", bottom: "8px" }
                   : { left: pos.left + "px", bottom: pos.bottom + "px" },
-                children: jsxRuntime.jsx(Panel, { data, sessionId, t, onClose: () => setOpen(false) }),
+                children: jsxRuntime.jsx(Panel, { data, sessionId, t, onClose: () => setOpen(false), onRefresh: refresh }),
               }),
             }),
             document.body,

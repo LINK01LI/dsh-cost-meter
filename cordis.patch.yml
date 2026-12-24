@@ -10,7 +10,7 @@
 #   - 价目表见 src/pricing.js（国内计人民币、国外计美元，各自独立累计）；
 #   - 峰谷窗口与法定节假日规则与 dsh-offpeak 同源；
 #   - 通过 webServer 暴露 /ds-cost/state、/ds-cost/session、
-#     /ds-cost/stream、/ds-cost/pricing、/ds-cost/reset；
+#     /ds-cost/stream、/ds-cost/pricing、/ds-cost/usage、/ds-cost/reset；
 #   - 累计结果持久化到 <DSH_HOME>/cost-meter.json（home 级，跨 profile 共享）。
 #
 # Browser half (client/client.js, dsh.client manifest):
@@ -18,7 +18,7 @@
 #     官方 token 用量 pill 是 order 0、上下文 meter 紧随其后，
 #     故本插件恰好显示在两者中间，与状态栏同排；
 #   - 按币种显示金额（¥ / $，多币种并列而不相加），点击弹出明细
-#     （按模型分项、高峰/空闲花费、已计量 tokens、缓存命中率、重置）。
+#     （按模型分项、高峰/空闲花费、已计量 tokens、缓存命中率、统计用量、重置）。
 - insert:
     - id: cost-meter
       name: 'dsh-cost-meter'

@@ -168,6 +168,10 @@ tiers: [
 - 注册到 `conversation.composer.dock`（order 1）
 - 通过 `EventSource` 订阅 `/ds-cost/stream`（SSE），失败时 4 秒轮询回退
 - 显示金额（按币种带 ¥ / $ 符号），点击弹出明细面板，按模型分行
+- 明细面板里有 **「统计用量」** 入口：进入后显示按模型汇总的 token 消耗 +
+  今日用量 / 本周用量 / 本月用量 / 累计用量（统计口径同参考项目 usage-ui）
+- **「重置本次会话」= 重新计算本次会话价格**：不删除会话数据，token 统计原样保留，
+  按当前价目表重新折叠（从会话日志重建）后刷新计费栏
 - **不维护价目表副本**：单价一律由 host 下发（`pricing` 字段），避免两端不同步
 
 ## HTTP 接口
@@ -178,9 +182,28 @@ tiers: [
 | GET | `/ds-cost/session?id=<sessionId>` | 单会话累计明细（含按模型分组） |
 | GET | `/ds-cost/stream?id=<sessionId>` | SSE 实时推送 |
 | GET | `/ds-cost/pricing` | 只读价目表（便于核对与调试） |
-| POST | `/ds-cost/reset?id=<sessionId>` | 重置该会话计数 |
+| GET | `/ds-cost/usage` | 用量统计：按模型汇总 + 今日/本周/本月/累计 |
+| POST | `/ds-cost/reset?id=<sessionId>` | 重新计算该会话价格（保留会话记录与 token 统计，不删除） |
 
 > 注意：`live` 字段只在 `/ds-cost/session` 与 SSE 推送中返回，`/ds-cost/state` 不含。
+
+## 用量统计（统计用量）
+
+口径对齐参考项目 antigrative-dashboard（`compat/usage-ui.cjs` / `sidecars/panel/usage-index.mjs`）：
+
+- **total = uncached input + cache read + cache write + output**（output 已含 thinking）
+- 日期按 **Asia/Shanghai**，**周一为一周起始**
+- 今日 / 本周（周一起）/ 本月（本月 1 号起）均截至今天；累计 = 全部
+- 按模型字段：总 Token / 未缓存输入 / 缓存读取 / 输出 / 缓存率
+  （cacheRead ÷ (uncached + cacheRead + cacheWrite)） / 换算金额
+
+数据存在每个会话 entry 的 `byDay`：
+`{ "YYYY-MM-DD": { modelId: { total, uncached, cacheRead, cacheWrite, output, requests } } }`。
+旧 state 没有 `byDay` 时，首次打开「统计用量」会从会话日志重建补齐一次。
+
+**「重置本次会话」**：不再删除 `state.sessions[id]`。它会清掉「已重建」标记，
+从磁盘会话日志重新折叠该会话——**token 统计原样保留**，按当前价目表**重新计算价格**，
+然后 broadcast 刷新计费栏。
 
 ## 目录结构
 
@@ -218,6 +241,16 @@ node test/pricing.test.mjs
 | 0.2.1-rc.5 | ✅ 已验证 |
 | 0.2.1-rc.2 | ✅ 已验证 |
 | 0.2.0-rc.2 | ✅ 已验证 |
+
+### 0.3.1：统计用量 + 重置改为重新计价（2026-12-24）
+
+- 计费栏明细面板新增 **「统计用量」** 入口 → 按模型汇总的 token 消耗 +
+  今日 / 本周 / 本月 / 累计用量（口径同参考项目，见「用量统计」节）
+- **「重置本次会话」** 不再 `delete state.sessions[id]`：改为从会话日志重新折叠
+  重新计算价格，token 统计与会话记录保留，并通过 broadcast 刷新计费栏
+- host 新增 `/ds-cost/usage`；`foldEvent` 增加 `byDay` 按日按模型统计
+- 测试新增第 [14] 组（byDay、usageSummary、reset 不删数据等）
+- 版本号 0.3.0 → 0.3.1
 
 ### 适配 DSH 0.3 与 2026-12 价目表更新（0.3.0，2026-12-24）
 

@@ -178,6 +178,14 @@ function emptyEntry() {
     costByCurrency: {},
     /** 归一化模型 id → 明细 */
     byModel: {},
+    /**
+     * 按日（北京时间 YYYY-MM-DD）→ 模型 id → token 用量。
+     * 口径同参考项目（antigrative-dashboard usage-index 的 days[].models）：
+     *   total = uncached + cacheRead + cacheWrite + output
+     *   requests = 该日该模型的样本（请求）数
+     * 日期用事件 time 字段（请求创建时间）换算为 UTC+8 的日期。
+     */
+    byDay: {},
   };
 }
 
@@ -204,6 +212,16 @@ function modelSlot(entry, key, resolved) {
     };
   }
   return entry.byModel[key];
+}
+
+/** 取/建某日某模型的 token 用量槽（按日统计，字段名对齐参考项目的 days[].models）。 */
+function dayModelSlot(entry, date, modelKey) {
+  if (entry.byDay === undefined) entry.byDay = {};
+  if (entry.byDay[date] === undefined) entry.byDay[date] = {};
+  if (entry.byDay[date][modelKey] === undefined) {
+    entry.byDay[date][modelKey] = { total: 0, uncached: 0, cacheRead: 0, cacheWrite: 0, output: 0, requests: 0 };
+  }
+  return entry.byDay[date][modelKey];
 }
 
 /**
@@ -287,6 +305,7 @@ function foldEvent(state, event) {
   const at = typeof event.time === "number" && Number.isFinite(event.time) && event.time > 1e12 ? event.time : 0;
   const bj = at !== 0 ? beijingAt(at) : null;
   const peak = bj !== null ? isPeak(bj.minutes, bj.date) : false;
+  const dayKey = bj !== null ? bj.date : "";
   const priced = priceSample(resolved, peak, buckets);
   const cost = priced.amount;
   const currency = priced.currency;
@@ -317,6 +336,15 @@ function foldEvent(state, event) {
       ms.tokens -= pTotal;
       ms.samples -= 1;
     }
+    if (prev.dayKey) {
+      const ds = dayModelSlot(state, prev.dayKey, prev.modelKey);
+      ds.total -= pTotal;
+      ds.uncached -= prev.buckets.uncachedInputTokens ?? 0;
+      ds.cacheRead -= prev.buckets.cacheReadTokens ?? 0;
+      ds.cacheWrite -= prev.buckets.cacheWriteTokens ?? 0;
+      ds.output -= prev.buckets.outputTokens ?? 0;
+      ds.requests -= 1;
+    }
     state.samples -= 1;
     if (prev.unknown) state.unknownSamples -= 1;
   }
@@ -339,12 +367,22 @@ function foldEvent(state, event) {
   ms.cost += cost;
   ms.tokens += tokenTotal;
   ms.samples += 1;
+  if (dayKey !== "") {
+    const ds = dayModelSlot(state, dayKey, modelKey);
+    ds.total += tokenTotal;
+    ds.uncached += buckets.uncachedInputTokens;
+    ds.cacheRead += buckets.cacheReadTokens;
+    ds.cacheWrite += buckets.cacheWriteTokens;
+    ds.output += buckets.outputTokens;
+    ds.requests += 1;
+  }
 
   state.last = {
     turn, step, buckets, cost, peak, tokenTotal,
     unknown: resolved === null,
     currency,
     modelKey: modelKey,
+    dayKey: dayKey,
   };
   if (at !== 0 && at > state.lastAt) state.lastAt = at;
   return true;
@@ -474,6 +512,20 @@ export function apply(ctx, config = {}) {
     return true;
   }
 
+  /**
+   * 补齐旧版 state 缺的 byDay（按日统计）：这些会话的 state 是之前版本折的，
+   * 没有 byDay 字段。用与冷启动相同的 rebuild（读磁盘会话日志重新折叠）补齐一次。
+   */
+  function ensureUsageDays() {
+    for (const id of Object.keys(state.sessions)) {
+      const e = state.sessions[id];
+      if (e && typeof e === "object" && e.byDay === undefined) {
+        rebuilt.delete(id);
+        rebuild(id);
+      }
+    }
+  }
+
   // ---- 会话事件：实时增量（只处理 baselineSeq 之后的事件）----
   ctx.on("session/event", (session, event) => {
     if (event === null || typeof event !== "object") return;
@@ -586,12 +638,99 @@ export function apply(ctx, config = {}) {
       if (req.method !== "POST") { res.writeHead(405, { Allow: "POST" }); res.end(); return; }
       let id = "";
       try { id = new URL(req.url ?? "/", "http://localhost").searchParams.get("id") ?? ""; } catch { /* ignore */ }
-      if (id !== "") delete state.sessions[id];
+      // 重置本次会话 = 重新计算本次会话价格（不删除任何会话数据 / token 统计）。
+      // 做法：清掉「已重建」标记，从磁盘会话日志重新折叠——token 统计原样保留，
+      // 按当前价目表重新算出价格（与冷启动 rebuild 同一条路径）。
+      let recalculated = false;
+      if (id !== "") {
+        rebuilt.delete(id);
+        recalculated = rebuild(id);
+      }
       save();
       broadcast(id);
-      json(res, 200, { ok: true, sessionId: id });
+      json(res, 200, { ok: true, sessionId: id, recalculated });
+    });
+
+    // 用量统计：按模型汇总的 token 消耗 + 今日 / 本周 / 本月 / 累计（口径同参考项目）
+    route("/ds-cost/usage", (req, res) => {
+      if (req.method !== "GET" && req.method !== "HEAD") { res.writeHead(405, { Allow: "GET, HEAD" }); res.end(); return; }
+      ensureUsageDays();
+      json(res, 200, usageSummary(state.sessions, Date.now()));
     });
   });
 }
 
-export { beijingAt, isPeak, kindOf, costOf, CN_HOLIDAYS, PEAK_WINDOWS, usageOf, bucketsFrom, addReplacing, foldEvent, emptyEntry };
+/**
+ * 某日期（YYYY-MM-DD）所在周的周一（周一为每周起始，同参考项目 indexWeekStart）。
+ */
+function weekStartOf(date) {
+  const d = new Date(date + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * 用量统计汇总（统计口径对齐参考项目 antigrative-dashboard usage-index）：
+ *   total = uncached input + cache read + cache write + output
+ *   日期按 Asia/Shanghai；周一为一周起始；今日/本周/本月均截至今天；累计 = 全部
+ *
+ * @param {object} sessions - state.sessions（sessionId → entry）
+ * @param {number} nowMs
+ * @returns {{timeZone:string, today:string, weekStart:string, totals:object, models:Array}}
+ */
+function usageSummary(sessions, nowMs = Date.now()) {
+  const today = beijingAt(nowMs).date;
+  const weekStart = weekStartOf(today);
+  const monthPrefix = today.slice(0, 7);
+  const totals = { today: 0, week: 0, month: 0, total: 0 };
+  const byKey = new Map();
+
+  const slot = (key, e) => {
+    let m = byKey.get(key);
+    if (m === undefined) {
+      const meta = (e && e.byModel && e.byModel[key]) || {};
+      m = {
+        model: key,
+        label: meta.label || key,
+        vendor: meta.vendor || "",
+        currency: meta.currency || "",
+        priced: meta.priced !== false,
+        total: 0, uncached: 0, cacheRead: 0, cacheWrite: 0, output: 0,
+        requests: 0, cost: 0,
+      };
+      byKey.set(key, m);
+    }
+    return m;
+  };
+
+  for (const id of Object.keys(sessions || {})) {
+    const e = sessions[id];
+    if (!e || typeof e !== "object") continue;
+    const t = e.tokens || {};
+    totals.total += (t.uncachedInputTokens || 0) + (t.cacheReadTokens || 0) + (t.cacheWriteTokens || 0) + (t.outputTokens || 0);
+    for (const mk of Object.keys(e.byModel || {})) {
+      slot(mk, e).cost += Number(e.byModel[mk].cost) || 0;
+    }
+    const bd = e.byDay || {};
+    for (const date of Object.keys(bd)) {
+      for (const mk of Object.keys(bd[date] || {})) {
+        const r = bd[date][mk];
+        const m = slot(mk, e);
+        m.total += r.total || 0;
+        m.uncached += r.uncached || 0;
+        m.cacheRead += r.cacheRead || 0;
+        m.cacheWrite += r.cacheWrite || 0;
+        m.output += r.output || 0;
+        m.requests += r.requests || 0;
+        if (date === today) totals.today += r.total || 0;
+        if (date >= weekStart && date <= today) totals.week += r.total || 0;
+        if (date.slice(0, 7) === monthPrefix && date <= today) totals.month += r.total || 0;
+      }
+    }
+  }
+
+  const models = [...byKey.values()].sort((a, b) => b.total - a.total);
+  return { timeZone: "Asia/Shanghai", today, weekStart, totals, models };
+}
+
+export { beijingAt, isPeak, kindOf, costOf, CN_HOLIDAYS, PEAK_WINDOWS, usageOf, bucketsFrom, addReplacing, foldEvent, emptyEntry, usageSummary, weekStartOf };
