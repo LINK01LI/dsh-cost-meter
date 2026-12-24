@@ -67,7 +67,6 @@ window.__ModuleLoader__.load({
       "usage.monthUnit": "月",
       "usage.total": "累计用量",
       "usage.costTotal": "累计金额",
-      "usage.weekEst": "预测周额度",
       "usage.title": "用量统计",
       "usage.tabOverview": "活动概览",
       "usage.tabDetails": "用量详情",
@@ -151,7 +150,6 @@ window.__ModuleLoader__.load({
       "usage.monthUnit": "Month",
       "usage.total": "All time",
       "usage.costTotal": "Total cost",
-      "usage.weekEst": "Est. weekly",
       "usage.title": "Usage stats",
       "usage.tabOverview": "Activity",
       "usage.tabDetails": "Usage details",
@@ -254,7 +252,7 @@ window.__ModuleLoader__.load({
       ".cmx-u-tabs button[aria-selected=true]{color:var(--dsw-alias-label-primary);font-weight:600}",
       ".cmx-u-tabs button[aria-selected=true]:after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--dsw-alias-state-warn-primary,#f5a524)}",
       ".cmx-u-body{flex:1;min-height:0;overflow-y:auto;padding:0 26px 14px;display:flex;flex-direction:column}",
-      ".cmx-u-totals{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-bottom:1px solid var(--dsw-alias-border-l1);padding:12px 0;margin-bottom:14px}",
+      ".cmx-u-totals{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid var(--dsw-alias-border-l1);padding:12px 0;margin-bottom:14px}",
       ".cmx-u-metric{padding:0 12px;min-width:0}",
       ".cmx-u-metric:first-child{padding-left:0}",
       ".cmx-u-metric:last-child{padding-right:0}",
@@ -333,7 +331,7 @@ window.__ModuleLoader__.load({
       ".cmx-u-tip{position:fixed;z-index:100000;max-width:320px;padding:11px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1));box-shadow:0 8px 28px rgba(0,0,0,.28);font-size:12px;pointer-events:none;color:var(--dsw-alias-label-primary)}",
       ".cmx-u-tiptotal{font-size:16px;font-weight:650;margin:3px 0}",
       ".cmx-u-tiprow{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:3px 0;margin-top:2px}",
-      "@media(max-width:900px){.cmx-u-totals{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px}.cmx-u-metric:nth-child(4){border-left:0;padding-left:0}}",
+      "@media(max-width:900px){.cmx-u-totals{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px}}",
       "@media(max-width:620px){.cmx-u-totals{grid-template-columns:repeat(2,minmax(0,1fr))}.cmx-u-metric{border-left:0!important;padding-left:0!important}}",
       /* 实时累积中：数字旁的脉冲点，提示"还在涨" */
       ".cmx-live{width:5px;height:5px;border-radius:50%;background:var(--dsw-alias-state-success-primary,#30a46c);flex:none;animation:cmx-pulse 1.1s ease-in-out infinite}",
@@ -501,7 +499,7 @@ window.__ModuleLoader__.load({
      * 「用量统计」独立浮层窗口 —— 对齐参考项目 usage-ui.cjs（用户截图 2/3/4）：
      *   头部（标题/副标题 + 刷新 + 关闭）
      *   Tab 栏：活动概览 | 用量详情
-     *   6 张汇总卡：今日用量 / 本周用量 / 本月用量 / 累计用量 / 累计金额 / 预测周额度
+     *   5 张汇总卡：今日用量 / 本周用量 / 本月用量 / 累计用量 / 累计金额（各币种分行显示）
      *   活动概览：Token 活动（每天/每周热力图 + 年份下拉 + 年汇总 + 色阶 + 选中区间 + 查看明细）
      *   用量详情：按模型统计（‹ 区间 › + 天/周/月）+ 图例过滤 + 冰山图 + 模型×时间打孔卡 + 按模型明细表
      */
@@ -679,7 +677,7 @@ window.__ModuleLoader__.load({
       const showMonoTip = (e, b, idx, mk) => { setHover({ type: "mono", b, i: idx, mk: mk || null, x: e.clientX, y: e.clientY }); };
 
       const segBtn = (on) => ({ cursor: "pointer", border: "0", borderRadius: "5px", padding: "4px 12px", fontSize: "11px", fontFamily: "inherit", background: on ? "var(--dsw-alias-interactive-bg-active, rgba(245,165,36,0.22))" : "transparent", color: on ? "var(--dsw-alias-label-primary,#fff)" : "var(--dsw-alias-label-tertiary,#999)", fontWeight: on ? 600 : 400 });
-      const inlineGrid = { display: "grid", gridTemplateColumns: "repeat(6, minmax(0, 1fr))", borderBottom: "1px solid var(--dsw-alias-border-l1, #333)", padding: "12px 0", marginBottom: "14px", width: "100%", boxSizing: "border-box" };
+      const inlineGrid = { display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", borderBottom: "1px solid var(--dsw-alias-border-l1, #333)", padding: "12px 0", marginBottom: "14px", width: "100%", boxSizing: "border-box" };
       const closeBtn = jsxRuntime.jsx("button", { type: "button", className: "cmx-u-iconbtn", style: { cursor: "pointer", width: "32px", height: "32px", borderRadius: "8px", border: "1px solid var(--dsw-alias-border-l2,#444)", background: "transparent", color: "inherit", fontSize: "16px", display: "flex", alignItems: "center", justifyContent: "center", padding: "0", lineHeight: "1" }, title: t("usage.close"), onClick: onClose, children: "×" });
       const refreshBtn = jsxRuntime.jsx("button", { type: "button", className: "cmx-u-iconbtn", style: { cursor: "pointer", width: "32px", height: "32px", borderRadius: "8px", border: "1px solid var(--dsw-alias-border-l2,#444)", background: "transparent", color: "inherit", fontSize: "16px", display: "flex", alignItems: "center", justifyContent: "center", padding: "0", lineHeight: "1" }, title: t("usage.refresh"), onClick: () => { setLoading(true); load(); }, children: "↻" });
 
@@ -692,14 +690,14 @@ window.__ModuleLoader__.load({
                 jsxRuntime.jsx("label", { children: label }),
                 jsxRuntime.jsxs("div", { className: "cmx-u-val", title: uFull(val) + " Token", children: [uCompact(val), jsxRuntime.jsx("span", { className: "cmx-u-unit", children: "Token" })] }),
               ] }, "mt" + i)),
-              jsxRuntime.jsxs("div", { className: "cmx-u-metric", children: [
-                jsxRuntime.jsx("label", { children: t("usage.costTotal") }),
-                jsxRuntime.jsx("div", { className: "cmx-u-val", title: uCostText(data?.costByCurrency), children: uCostText(data?.costByCurrency) }),
-              ] }),
-              jsxRuntime.jsxs("div", { className: "cmx-u-metric", children: [
-                jsxRuntime.jsx("label", { children: t("usage.weekEst") }),
-                jsxRuntime.jsx("div", { className: "cmx-u-val", children: "—" }),
-              ] }),
+              (() => {
+                const cb = data?.costByCurrency || {};
+                const curs = Object.keys(cb).filter((k) => Number.isFinite(cb[k])).sort((a, b) => (a === "CNY" ? -1 : b === "CNY" ? 1 : a.localeCompare(b)));
+                return jsxRuntime.jsxs("div", { className: "cmx-u-metric", children: [
+                  jsxRuntime.jsx("label", { children: t("usage.costTotal") }),
+                  ...(curs.length ? curs.map((cur) => jsxRuntime.jsx("div", { className: "cmx-u-val", title: uMoneyOne(cb[cur], cur), style: { fontSize: "16px", whiteSpace: "nowrap" }, children: uMoneyOne(cb[cur], cur) }, cur)) : [jsxRuntime.jsx("div", { className: "cmx-u-val", children: "—" }, "none")]),
+                ] });
+              })(),
             ] }),
 
             tab === "overview" ? jsxRuntime.jsxs("section", { className: "cmx-u-sec", children: [
