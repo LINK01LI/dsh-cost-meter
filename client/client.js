@@ -75,6 +75,9 @@ window.__ModuleLoader__.load({
       "usage.eachDay": "每格代表一天",
       "usage.eachWeek": "每格代表一周 · 周一开始",
       "usage.day": "天",
+      "usage.everyDay": "每天",
+      "usage.everyWeek": "每周",
+      "usage.weekShort": "周",
       "usage.requests": "次请求",
       "usage.less": "少",
       "usage.more": "多",
@@ -155,6 +158,9 @@ window.__ModuleLoader__.load({
       "usage.eachDay": "Each square is one day",
       "usage.eachWeek": "Each square is one week · starts Monday",
       "usage.day": "Day",
+      "usage.everyDay": "Every day",
+      "usage.everyWeek": "Every week",
+      "usage.weekShort": "Week",
       "usage.requests": "requests",
       "usage.less": "Less",
       "usage.more": "More",
@@ -277,9 +283,9 @@ window.__ModuleLoader__.load({
       ".cmx-u-heatrow{display:flex;gap:9px}",
       ".cmx-u-weekdays{display:grid;grid-template-rows:repeat(7,1fr);width:26px;flex:none;font-size:11px;color:var(--dsw-alias-label-tertiary)}",
       ".cmx-u-weekdays span{display:flex;align-items:center}",
-      ".cmx-u-heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:3px;width:100%}",
-      ".cmx-u-heatweek{grid-auto-flow:row!important;grid-template-rows:repeat(2,1fr)!important}",
-      ".cmx-u-cell{border:0;border-radius:3px;padding:0;min-width:0;aspect-ratio:1;background:var(--dsw-alias-interactive-bg-hover);cursor:pointer;min-height:8px}",
+      ".cmx-u-heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,14px);gap:3px;width:100%}",
+      ".cmx-u-heatweek{grid-auto-flow:row!important;grid-template-rows:repeat(2,16px)!important}",
+      ".cmx-u-cell{border:0;border-radius:3px;padding:0;width:13px;height:13px;justify-self:center;background:var(--dsw-alias-interactive-bg-hover);cursor:pointer;display:block}",
       ".cmx-u-cell[data-level=\"1\"]{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#f5a524) 24%,var(--dsw-alias-interactive-bg-hover))}",
       ".cmx-u-cell[data-level=\"2\"]{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#f5a524) 46%,var(--dsw-alias-interactive-bg-hover))}",
       ".cmx-u-cell[data-level=\"3\"]{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#f5a524) 70%,var(--dsw-alias-interactive-bg-hover))}",
@@ -358,13 +364,17 @@ window.__ModuleLoader__.load({
     }
 
     function ensureStyles() {
-      if (typeof document === "undefined") return;
-      if (document.getElementById(STYLE_ID) !== null) return;
-      const tag = document.createElement("style");
-      tag.id = STYLE_ID;
-      tag.dataset.plugin = "dsh-cost-meter";
-      tag.textContent = SHEET;
-      document.head.appendChild(tag);
+      if (typeof document === "undefined" || !document.head) return;
+      let tag = document.getElementById(STYLE_ID);
+      if (tag === null) {
+        tag = document.createElement("style");
+        tag.id = STYLE_ID;
+        tag.dataset.plugin = "dsh-cost-meter";
+        document.head.appendChild(tag);
+      }
+      // 热重载或版本更新后必须同步样式内容：此前只在 tag 不存在时写入，
+      // 旧 <style> 一直留在 head 里，新增的样式类会完全失效（渲染成裸 HTML）。
+      if (tag.textContent !== SHEET) tag.textContent = SHEET;
     }
 
     /** 金额格式化：小额多给位，大额两位。 */
@@ -494,6 +504,7 @@ window.__ModuleLoader__.load({
      *   用量详情：按模型统计（‹ 区间 › + 天/周/月）+ 图例过滤 + 冰山图 + 模型×时间打孔卡 + 按模型明细表
      */
     function UsageDashboard(props) {
+      ensureStyles();
       const { t, onClose } = props;
       const [data, setData] = react.useState(null);
       const [loading, setLoading] = react.useState(true);
@@ -664,14 +675,16 @@ window.__ModuleLoader__.load({
       const showHeatTip = (e, b) => { setHover({ type: "heat", b, x: e.clientX, y: e.clientY }); };
       const showMonoTip = (e, b, mk) => { setHover({ type: "mono", b, mk, x: e.clientX, y: e.clientY }); };
 
-      const closeBtn = jsxRuntime.jsx("button", { type: "button", className: "cmx-u-iconbtn", title: t("usage.close"), onClick: onClose, children: "×" });
-      const refreshBtn = jsxRuntime.jsx("button", { type: "button", className: "cmx-u-iconbtn", title: t("usage.refresh"), onClick: () => { setLoading(true); load(); }, children: "↻" });
+      const segBtn = (on) => ({ cursor: "pointer", border: "0", borderRadius: "5px", padding: "4px 12px", fontSize: "11px", fontFamily: "inherit", background: on ? "var(--dsw-alias-interactive-bg-active, rgba(245,165,36,0.22))" : "transparent", color: on ? "var(--dsw-alias-label-primary,#fff)" : "var(--dsw-alias-label-tertiary,#999)", fontWeight: on ? 600 : 400 });
+      const inlineGrid = { display: "grid", gridTemplateColumns: "repeat(6, minmax(0, 1fr))", borderBottom: "1px solid var(--dsw-alias-border-l1, #333)", padding: "12px 0", marginBottom: "14px", width: "100%", boxSizing: "border-box" };
+      const closeBtn = jsxRuntime.jsx("button", { type: "button", className: "cmx-u-iconbtn", style: { cursor: "pointer", width: "32px", height: "32px", borderRadius: "8px", border: "1px solid var(--dsw-alias-border-l2,#444)", background: "transparent", color: "inherit", fontSize: "16px", display: "flex", alignItems: "center", justifyContent: "center", padding: "0", lineHeight: "1" }, title: t("usage.close"), onClick: onClose, children: "×" });
+      const refreshBtn = jsxRuntime.jsx("button", { type: "button", className: "cmx-u-iconbtn", style: { cursor: "pointer", width: "32px", height: "32px", borderRadius: "8px", border: "1px solid var(--dsw-alias-border-l2,#444)", background: "transparent", color: "inherit", fontSize: "16px", display: "flex", alignItems: "center", justifyContent: "center", padding: "0", lineHeight: "1" }, title: t("usage.refresh"), onClick: () => { setLoading(true); load(); }, children: "↻" });
 
       const bodyContent = loading ? jsxRuntime.jsx("div", { className: "cmx-u-wait", children: t("usage.loading") })
         : failed ? jsxRuntime.jsx("div", { className: "cmx-u-wait", children: t("usage.failed") })
         : jsxRuntime.jsxs(react.Fragment, { children: [
             // 6 张汇总卡
-            jsxRuntime.jsxs("div", { className: "cmx-u-totals", children: [
+            jsxRuntime.jsxs("div", { className: "cmx-u-totals", style: inlineGrid, children: [
               ...metricDefs.map(([label, val], i) => jsxRuntime.jsxs("div", { className: "cmx-u-metric", children: [
                 jsxRuntime.jsx("label", { children: label }),
                 jsxRuntime.jsxs("div", { className: "cmx-u-val", title: uFull(val) + " Token", children: [uCompact(val), jsxRuntime.jsx("span", { className: "cmx-u-unit", children: "Token" })] }),
@@ -694,8 +707,8 @@ window.__ModuleLoader__.load({
                 ] }),
                 jsxRuntime.jsxs("div", { className: "cmx-u-controls", children: [
                   jsxRuntime.jsxs("div", { className: "cmx-u-seg", children: [
-                    jsxRuntime.jsx("button", { type: "button", "aria-pressed": heatMode === "day", onClick: () => setHeatMode("day"), children: t("usage.day") }),
-                    jsxRuntime.jsx("button", { type: "button", "aria-pressed": heatMode === "week", onClick: () => setHeatMode("week"), children: t("usage.week") }),
+                    jsxRuntime.jsx("button", { type: "button", "aria-pressed": heatMode === "day", style: segBtn(heatMode === "day"), onClick: () => setHeatMode("day"), children: t("usage.everyDay") }),
+                    jsxRuntime.jsx("button", { type: "button", "aria-pressed": heatMode === "week", style: segBtn(heatMode === "week"), onClick: () => setHeatMode("week"), children: t("usage.everyWeek") }),
                   ] }),
                   jsxRuntime.jsx("select", {
                     className: "cmx-u-select", value: y, "aria-label": "Year",
@@ -717,13 +730,15 @@ window.__ModuleLoader__.load({
                   heatMode === "day" ? jsxRuntime.jsx("div", { className: "cmx-u-weekdays", children: [0, 2, 4, 6].map((i) => jsxRuntime.jsx("span", { children: ["一", "三", "五", "日"][[0, 2, 4, 6].indexOf(i)] }, "wd" + i)) }) : jsxRuntime.jsx("div", { style: { width: "26px", flex: "none" } }),
                   jsxRuntime.jsx("div", {
                     className: "cmx-u-heat" + (heatMode === "week" ? " cmx-u-heatweek" : ""),
-                    style: { gridTemplateColumns: `repeat(${heatMode === "week" ? Math.ceil(weeks / 2) : weeks},minmax(0,1fr))` },
+                    style: { display: "grid", gridAutoFlow: heatMode === "week" ? "row" : "column", gridTemplateRows: heatMode === "week" ? "repeat(2, 14px)" : "repeat(7, 14px)", gridTemplateColumns: `repeat(${heatMode === "week" ? Math.ceil(weeks / 2) : weeks},minmax(0,1fr))`, gap: "3px", width: "100%" },
                     children: heatBuckets.map((b, idx) => {
                       const future = b.from > today || b.to < y + "-01-01" || b.from > y + "-12-31";
                       const level = b.total === 0 ? 0 : Math.min(4, Math.ceil(b.total / heatMax * 4));
+                      const bg = level === 4 ? "#f5a524" : level === 3 ? "rgba(245,165,36,0.75)" : level === 2 ? "rgba(245,165,36,0.5)" : level === 1 ? "rgba(245,165,36,0.28)" : "rgba(128,128,128,0.2)";
                       return jsxRuntime.jsx("button", {
                         type: "button",
                         className: "cmx-u-cell" + (future ? " cmx-u-future" : ""),
+                        style: { width: "13px", height: "13px", justifySelf: "center", borderRadius: "3px", border: "0", padding: "0", background: bg, opacity: future ? 0.22 : 1, cursor: future ? "default" : "pointer", display: "block" },
                         "data-level": String(level),
                         disabled: future,
                         tabIndex: -1,
@@ -740,7 +755,7 @@ window.__ModuleLoader__.load({
                 jsxRuntime.jsx("span", { children: (t("lang") === "en" ? `${y} · ${uFull(annual.total)} tokens` : `${y} 年 · ${uFull(annual.total)} Token`) }),
                 jsxRuntime.jsxs("span", { className: "cmx-u-scale", children: [
                   t("usage.less"),
-                  ...[0, 1, 2, 3, 4].map((lv) => jsxRuntime.jsx("i", { className: "cmx-u-sw", "data-level": String(lv) }, "sw" + lv)),
+                  ...[0, 1, 2, 3, 4].map((lv) => { const bg = lv === 4 ? "#f5a524" : lv === 3 ? "rgba(245,165,36,0.75)" : lv === 2 ? "rgba(245,165,36,0.5)" : lv === 1 ? "rgba(245,165,36,0.28)" : "rgba(128,128,128,0.2)"; return jsxRuntime.jsx("i", { className: "cmx-u-sw", "data-level": String(lv), style: { width: "11px", height: "11px", borderRadius: "3px", display: "inline-block", background: bg } }, "sw" + lv); }),
                   t("usage.more"),
                 ] }),
               ] }),
@@ -776,9 +791,9 @@ window.__ModuleLoader__.load({
                     jsxRuntime.jsx("button", { type: "button", className: "cmx-u-arrow", "aria-label": "Next", disabled: nextDisabled, onClick: () => shiftAnchor(1), children: "›" }),
                   ] }),
                   jsxRuntime.jsxs("div", { className: "cmx-u-seg", children: [
-                    jsxRuntime.jsx("button", { type: "button", "aria-pressed": period === "day", onClick: () => setPeriod("day"), children: t("usage.day") }),
-                    jsxRuntime.jsx("button", { type: "button", "aria-pressed": period === "week", onClick: () => setPeriod("week"), children: t("usage.week") }),
-                    jsxRuntime.jsx("button", { type: "button", "aria-pressed": period === "month", onClick: () => setPeriod("month"), children: t("usage.monthUnit") }),
+                    jsxRuntime.jsx("button", { type: "button", "aria-pressed": period === "day", style: segBtn(period === "day"), onClick: () => setPeriod("day"), children: t("usage.day") }),
+                    jsxRuntime.jsx("button", { type: "button", "aria-pressed": period === "week", style: segBtn(period === "week"), onClick: () => setPeriod("week"), children: t("usage.weekShort") }),
+                    jsxRuntime.jsx("button", { type: "button", "aria-pressed": period === "month", style: segBtn(period === "month"), onClick: () => setPeriod("month"), children: t("usage.monthUnit") }),
                   ] }),
                 ] }),
               ] }),
@@ -824,11 +839,17 @@ window.__ModuleLoader__.load({
                       ] }, "c" + i);
                     }),
                     // 网格与坐标文字
-                    ...[niceStep(maxFresh)].filter((v) => v && v * kScale >= 14).map((v) => jsxRuntime.jsxs(react.Fragment, { children: [
-                      jsxRuntime.jsx("line", { x1: L, x2: L + plotW, y1: wl - G - v * kScale, y2: wl - G - v * kScale, stroke: "var(--dsw-alias-border-l1)" }, "gl" + v),
-                      jsxRuntime.jsx("text", { x: L - 8, y: wl - G - v * kScale + 3.5, textAnchor: "end", className: "cmx-u-svgt", children: uCompact(v) }, "gt" + v),
-                    ] }, "g" + v)),
-                    jsxRuntime.jsx("line", { x1: L - 4, x2: L + plotW + 4, y1: wl, y2: wl, stroke: "var(--dsw-alias-label-primary)", strokeWidth: "1.2" }, "water"),
+                    ...(() => {
+                      const ticks = [];
+                      const tf = niceStep(maxFresh);
+                      if (tf && tf * kScale >= 14) ticks.push({ v: tf, y: wl - G - tf * kScale, key: "tf" });
+                      const sb = niceStep(maxCache / 3);
+                      if (sb) for (let v = sb; v <= maxCache; v += sb) ticks.push({ v, y: wl + G + v * kScale, key: "cb" + v });
+                      return ticks.map((tk) => jsxRuntime.jsxs(react.Fragment, { children: [
+                        jsxRuntime.jsx("line", { x1: L, x2: L + plotW, y1: tk.y, y2: tk.y, stroke: "var(--dsw-alias-border-l1, #333)" }),
+                        jsxRuntime.jsx("text", { x: L - 8, y: tk.y + 3.5, textAnchor: "end", className: "cmx-u-svgt", children: uCompact(tk.v) }),
+                      ] }, tk.key));
+                    })(),                    jsxRuntime.jsx("line", { x1: L - 4, x2: L + plotW + 4, y1: wl, y2: wl, stroke: "var(--dsw-alias-label-primary)", strokeWidth: "1.2" }, "water"),
                     jsxRuntime.jsx("text", { x: L - 8, y: wl + 3.5, textAnchor: "end", className: "cmx-u-svgt", children: "0" }, "zero"),
                     jsxRuntime.jsx("text", { x: 2, y: wl - (wl - topPad) / 2, className: "cmx-u-svgt cmx-u-svgt-strong", children: t("usage.fresh") }, "lblfresh"),
                     jsxRuntime.jsx("text", { x: 2, y: wl + (bottom - wl) / 2, className: "cmx-u-svgt", children: t("usage.cacheRead") }, "lblcache"),
@@ -883,10 +904,10 @@ window.__ModuleLoader__.load({
               ] }),
 
               // 按模型明细表（截图 4 最下方）
-              jsxRuntime.jsx("div", { className: "cmx-u-tablewrap", children: jsxRuntime.jsxs("table", { className: "cmx-u-table", children: [
+              jsxRuntime.jsx("div", { className: "cmx-u-tablewrap", children: jsxRuntime.jsxs("table", { className: "cmx-u-table", style: { width: "100%", borderCollapse: "collapse", textAlign: "right", fontSize: "11px", marginTop: "8px", color: "var(--dsw-alias-label-secondary,#ccc)" }, children: [
                 jsxRuntime.jsx("thead", { children: jsxRuntime.jsx("tr", { children: [
                   t("usage.model"), t("usage.totalTok"), t("usage.uncached"), t("usage.cacheRead"), t("usage.output"), t("usage.cacheRate"), t("usage.cost"),
-                ].map((h) => jsxRuntime.jsx("th", { children: h }, h)) }) }),
+                ].map((h) => jsxRuntime.jsx("th", { style: { textAlign: "right", padding: "6px 8px", fontWeight: 500, color: "var(--dsw-alias-label-tertiary,#999)", borderBottom: "1px solid var(--dsw-alias-border-l1,#333)" }, children: h }, h)) }) }),
                 jsxRuntime.jsx("tbody", { children: tableModels.map((r) => {
                   const inp = r.uncached + r.cacheRead + (r.cacheWrite || 0);
                   const rate = inp > 0 ? r.cacheRead / inp * 100 : null;
@@ -950,10 +971,12 @@ window.__ModuleLoader__.load({
       return react_dom.createPortal(
         jsxRuntime.jsxs("div", {
           className: "cmx-u-backdrop",
+          style: { position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 2147483647, background: "rgba(0,0,0,0.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: "32px", boxSizing: "border-box", overflow: "hidden" },
           onMouseDown: (e) => { if (e.target === e.currentTarget) onClose(); },
           children: [
             jsxRuntime.jsxs("div", {
               className: "cmx-u-modal", role: "dialog", "aria-modal": "true", "aria-label": t("usage.title"),
+              style: { position: "relative", width: "min(1040px, calc(100vw - 64px))", height: "min(840px, calc(100dvh - 64px))", maxWidth: "100%", maxHeight: "100%", boxSizing: "border-box", backgroundColor: "var(--dsw-specific-menu-solid, var(--dsw-alias-bg-layer-1, #1e1e20))", backdropFilter: "blur(24px) saturate(150%)", WebkitBackdropFilter: "blur(24px) saturate(150%)", color: "var(--dsw-alias-label-primary, #ededed)", border: "1px solid var(--dsw-alias-border-l2, #3a3a3a)", borderRadius: "14px", boxShadow: "0 16px 60px rgba(0,0,0,0.45)", display: "flex", flexDirection: "column", overflow: "hidden", fontSize: "13px", lineHeight: "1.5", fontVariantNumeric: "tabular-nums" },
               children: [
               jsxRuntime.jsxs("div", { className: "cmx-u-head", children: [
                 jsxRuntime.jsxs("div", { children: [
@@ -966,10 +989,10 @@ window.__ModuleLoader__.load({
                 jsxRuntime.jsxs("div", { className: "cmx-u-actions", children: [refreshBtn, closeBtn] }),
               ] }),
               jsxRuntime.jsx("div", { className: "cmx-u-tabsbar", children: jsxRuntime.jsxs("nav", { className: "cmx-u-tabs", children: [
-                jsxRuntime.jsx("button", { type: "button", "aria-selected": tab === "overview", onClick: () => { setTab("overview"); setHover(null); }, children: t("usage.tabOverview") }),
-                jsxRuntime.jsx("button", { type: "button", "aria-selected": tab === "details", onClick: () => { setTab("details"); setHover(null); }, children: t("usage.tabDetails") }),
+                jsxRuntime.jsx("button", { type: "button", "aria-selected": tab === "overview", style: { cursor: "pointer", border: "0", background: "transparent", padding: "0 2px 10px", fontSize: "13px", fontFamily: "inherit", color: tab === "overview" ? "var(--dsw-alias-label-primary,#fff)" : "var(--dsw-alias-label-tertiary,#999)", fontWeight: tab === "overview" ? 600 : 400, borderBottom: tab === "overview" ? "2px solid #f5a524" : "2px solid transparent" }, onClick: () => { setTab("overview"); setHover(null); }, children: t("usage.tabOverview") }),
+                jsxRuntime.jsx("button", { type: "button", "aria-selected": tab === "details", style: { cursor: "pointer", border: "0", background: "transparent", padding: "0 2px 10px", fontSize: "13px", fontFamily: "inherit", color: tab === "details" ? "var(--dsw-alias-label-primary,#fff)" : "var(--dsw-alias-label-tertiary,#999)", fontWeight: tab === "details" ? 600 : 400, borderBottom: tab === "details" ? "2px solid #f5a524" : "2px solid transparent" }, onClick: () => { setTab("details"); setHover(null); }, children: t("usage.tabDetails") }),
               ] }) }),
-              jsxRuntime.jsx("div", { className: "cmx-u-body", children: [bodyContent, footer] }),
+              jsxRuntime.jsx("div", { className: "cmx-u-body", style: { flex: "1 1 auto", minHeight: 0, overflowY: "auto", overflowX: "hidden", padding: "0 26px 14px", display: "flex", flexDirection: "column", boxSizing: "border-box" }, children: [bodyContent, footer] }),
               tipNode,
               ],
             }),
@@ -1353,6 +1376,17 @@ window.__ModuleLoader__.load({
     const inject = ["slots", "locale"];
     function apply(ctx) {
       ensureStyles();
+      // 仅清理此前调试版本留在 window 上的匿名 error 监听器与 #cmx-err 残留红框：
+      // 匿名监听器无法被组件卸载移除，只有整页重载能清掉；用 sessionStorage 标记保证最多重载一次。
+      try {
+        if (typeof window !== "undefined" && typeof document !== "undefined" &&
+            document.getElementById("cmx-err") !== null &&
+            window.sessionStorage.getItem("cmx-clean-reload") !== "1") {
+          window.sessionStorage.setItem("cmx-clean-reload", "1");
+          window.location.reload();
+          return;
+        }
+      } catch { /* ignore */ }
       ctx.effect(() => ctx.locale.register(NS, { zh, en }), "cost-meter: dictionaries");
       const t = ctx.locale.bind(NS);
       // order 1：官方 token 用量 pill 是 order 0，上下文 meter 是它的下一个兄弟节点，

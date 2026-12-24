@@ -521,6 +521,14 @@ is(us.timeZone, "Asia/Shanghai", "时区标注 Asia/Shanghai");
 is(/delete\s+state\.sessions/.test(indexSrc), false, "reset 不再 delete state.sessions");
 is(/\/ds-cost\/usage/.test(indexSrc), true, "host 暴露 /ds-cost/usage");
 is(/usage\.open/.test(clientSrc), true, "client 提供「统计用量」入口");
+is(/usage\.local/.test(clientSrc), true, "client 提供本地统计文案");
+// 样式热同步护栏：ensureStyles 不能只判断 tag 存在，必须同步 textContent === SHEET，
+// 否则热重载后新增的样式类全部裸奔（渲染成无样式 HTML）。
+is(/tag\.textContent\s*!==\s*SHEET/.test(clientSrc), true, "ensureStyles 必须同步最新 SHEET（不能只在不存在时注入）");
+for (const cls of ["cmx-u-backdrop", "cmx-u-modal", "cmx-u-heat", "cmx-u-cell", "cmx-u-table", "cmx-u-totals"]) {
+  is(clientSrc.includes("." + cls + "{") || clientSrc.includes('"' + cls), true, "样式表包含 ." + cls);
+}
+is(/ensureStyles\(\);\s*\n\s*const \{ t, onClose \}/.test(clientSrc), true, "UsageDashboard 渲染前确保样式已同步");
 is(/usage\.week/.test(clientSrc), true, "client 提供本周用量字段");
 
 // ---------- 15. 用量统计浮层结构、图标位置固定、jsx 调用合法性 ----------
