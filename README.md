@@ -1,4 +1,4 @@
-# dsh-costbar
+﻿# dsh-costbar
 
 > 实时花费计量插件，用于 [DeepSeek Harness](https://github.com/deepseek-ai)（DSH）。
 > 在对话框下方状态栏的官方用量 pill 与「上下文」之间，实时显示本次会话花费，并按峰谷时段与模型分别计价。
@@ -28,7 +28,7 @@
 
 ### 动态演示（合成数据模拟）
 
-![dsh-costbar 动态演示](./docs/images/demo.gif)
+![dsh-costbar 动态演示](./assets/demo.gif)
 
 ### 1. 状态栏位置与本次会话明细
 
