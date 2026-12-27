@@ -38,6 +38,8 @@ window.__ModuleLoader__.load({
       "unknown": "该模型不在价目表内，未计价（仅统计 token）",
       "reset": "重置本次会话",
       "reset.done": "已重置",
+      "copyBill": "复制账单",
+      "copyBill.done": "已复制 ✓",
       "detail.peak": "高峰花费",
       "t.uncached": "未缓存输入",
       "t.cacheRead": "缓存读取",
@@ -121,6 +123,8 @@ window.__ModuleLoader__.load({
       "unknown": "Model not in the price table; counted as tokens only",
       "reset": "Reset this session",
       "reset.done": "Reset",
+      "copyBill": "Copy bill",
+      "copyBill.done": "Copied ✓",
       "detail.peak": "Peak cost",
       "t.uncached": "Uncached input",
       "t.cacheRead": "Cache read",
@@ -1121,6 +1125,7 @@ window.__ModuleLoader__.load({
     function Panel(props) {
       const { data, sessionId, t, onClose, onRefresh } = props;
       const [resetDone, setResetDone] = react.useState(false);
+      const [copied, setCopied] = react.useState(false);
       const [uTotals, setUTotals] = react.useState(null);
       react.useEffect(() => {
         let alive = true;
@@ -1196,6 +1201,45 @@ window.__ModuleLoader__.load({
         ),
       });
 
+      const doCopyBill = (e) => {
+        if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+        const isZh = t("lang") === "zh";
+        const totalTxt = headLabel;
+        const peakOffTxt = multi
+          ? ""
+          : (isZh
+            ? `\n- 高峰花费：${moneyC(entry.costPeak, currency)} ｜ 空闲花费：${moneyC(entry.costOff, currency)}`
+            : `\n- Peak cost: ${moneyC(entry.costPeak, currency)} | Off-peak cost: ${moneyC(entry.costOff, currency)}`);
+        const modelLines = modelRows.length > 0
+          ? "\n" + modelRows.map((r) => `- ${r.label || r.key}: ${r.priced === false ? (isZh ? "未计价" : "unpriced") : moneyC(r.cost, r.currency)} (${compactTokens(r.tokens)} tok)`).join("\n")
+          : "";
+        const hitTxt = hitBase > 0 ? Math.round(cR / hitBase * 100) + "%" : "—";
+        const periodTxt = data?.inPeak === true ? t("now.peak") : t("now.off");
+        const updatedTxt = data?.pricingUpdatedAt || data?.pricing?.updatedAt || "";
+        const txt = isZh
+          ? `**本次会话花费：${totalTxt}**（${periodTxt}）${peakOffTxt}\n\n**按模型**：${modelLines}\n\n缓存命中率：${hitTxt}${updatedTxt ? `\n价目核对：${updatedTxt}` : ""}\n由 dsh-costbar 本地估算（非官方账单）· https://github.com/LINK01LI/dsh-costbar`
+          : `**Session cost: ${totalTxt}** (${periodTxt})${peakOffTxt}\n\n**By model**:${modelLines}\n\nCache hit rate: ${hitTxt}${updatedTxt ? `\nPrice table checked: ${updatedTxt}` : ""}\nEstimated locally by dsh-costbar (not an official bill) · https://github.com/LINK01LI/dsh-costbar`;
+        const legacyCopy = (s) => {
+          try {
+            const ta = document.createElement("textarea");
+            ta.value = s;
+            ta.style.cssText = "position:fixed;left:-9999px;opacity:0;";
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+          } catch { /* ignore */ }
+        };
+        const done = () => { setCopied(true); setTimeout(() => setCopied(false), 2000); };
+        if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard.writeText(txt).then(done).catch(() => { legacyCopy(txt); done(); });
+        } else {
+          legacyCopy(txt);
+          done();
+        }
+      };
+
       return jsxRuntime.jsxs("div", {
         className: "cmx-panel",
         role: "dialog",
@@ -1264,6 +1308,12 @@ window.__ModuleLoader__.load({
                   .catch(() => {});
               },
             }, t("reset")),
+            jsxRuntime.jsx("button", {
+              type: "button",
+              className: "cmx-reset cmx-copy",
+              onClick: doCopyBill,
+              children: copied ? t("copyBill.done") : t("copyBill"),
+            }),
           ]}),
 
           resetDone ? jsxRuntime.jsx("div", { className: "cmx-sub", children: t("reset.done") }) : null,
@@ -1406,6 +1456,7 @@ window.__ModuleLoader__.load({
           .join(" + ");
       }
       const aria = t("title") + (has ? ": " + label : "") + (live ? " — " + t("live") : "");
+      const tip = aria + (has && typeof data?.inPeak === "boolean" ? " · " + (data.inPeak ? t("now.peak") : t("now.off")) : "");
 
       return jsxRuntime.jsxs("span", {
         ref: rootRef,
@@ -1417,7 +1468,7 @@ window.__ModuleLoader__.load({
             "aria-haspopup": "dialog",
             "aria-expanded": open,
             "aria-label": aria,
-            title: aria,
+            title: tip,
             onClick: () => {
               // 打开前同步算好位置，避免依赖 effect 里的 setPos 造成的竞态
               // （面板此前要等 pos 就绪才渲染，窗口期内可能"看不到面板"）。

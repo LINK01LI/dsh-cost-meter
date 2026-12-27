@@ -23,12 +23,13 @@
  *    （多帧 zstd）完整重建（含模型跟踪），记录 baselineSeq；此后只有 seq 更大的
  *    实时事件才累加，既不会丢历史，也不会重复计数。
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { zstdDecompressSync } from "node:zlib";
 
 import { PRICING, priceSample, resolveModel, isIgnoredModel } from "./pricing.js";
+import { parseOverride, resolveWithOverride, buildMergedPricing } from "./override.js";
 
 export const name = "cost-meter";
 
@@ -237,7 +238,7 @@ function dayModelSlot(entry, date, modelKey) {
  *
  * @returns 是否有变化
  */
-function foldEvent(state, event) {
+function foldEvent(state, event, opts = undefined) {
   if (event === null || typeof event !== "object") return false;
 
   // 轮次边界：仅用于"本轮累计中"指示，不参与计价。
@@ -296,7 +297,9 @@ function foldEvent(state, event) {
   // provider 必须一起传：短代号（mmodel / kmodel_latest 等）在不同路由组下
   // 指代不同模型，只有带上 provider 才能避免按错误单价计费。
   const sampleProvider = typeof src?.provider === "string" && src.provider !== "" ? src.provider : state.provider;
-  const resolved = resolveModel(modelForPrice, sampleProvider);
+  const resolved = opts?.override
+    ? resolveWithOverride(modelForPrice, sampleProvider, opts.override)
+    : resolveModel(modelForPrice, sampleProvider);
   const modelKey = resolved !== null
     ? resolved.model.id
     : (modelForPrice !== "" ? String(modelForPrice) : "(unknown)");
@@ -399,6 +402,32 @@ export function apply(ctx, config = {}) {
   // 在 Electron 下退化成 "web"，把文件写到了 profiles/web/。
   const home = typeof process !== "undefined" && process.env.DSH_HOME ? process.env.DSH_HOME : join(homedir(), ".dsh");
   const file = join(home, "cost-meter.json");
+  // 可选本地自定义价格覆盖表：改文件后 3 秒内自动热重读，冷启动重建、实时增量、重置重算共用同一份快照。
+  const overrideFile = join(home, "cost-meter-pricing-override.json");
+  const ovCache = { checkedAt: 0, mtimeMs: 0, ov: parseOverride(null) };
+  function currentOverride() {
+    const now = Date.now();
+    if (now - ovCache.checkedAt < 3000) return ovCache.ov;
+    ovCache.checkedAt = now;
+    let mtimeMs = 0;
+    try { mtimeMs = statSync(overrideFile).mtimeMs; } catch { mtimeMs = 0; }
+    if (mtimeMs !== ovCache.mtimeMs) {
+      ovCache.mtimeMs = mtimeMs;
+      if (mtimeMs === 0) {
+        ovCache.ov = parseOverride(null);
+      } else {
+        try {
+          ovCache.ov = parseOverride(JSON.parse(readFileSync(overrideFile, "utf8")));
+        } catch (err) {
+          const bad = parseOverride({ models: {} });
+          bad.loaded = true;
+          bad.errors.push("JSON 解析失败: " + (err?.message || String(err)));
+          ovCache.ov = bad;
+        }
+      }
+    }
+    return ovCache.ov;
+  }
 
   /** sessionId -> 折叠状态 */
   let state = { unit: { name: "cost-meter", version: 2 }, sessions: {} };
@@ -445,7 +474,7 @@ export function apply(ctx, config = {}) {
     return JSON.stringify({
       sessionId: id,
       entry: state.sessions[id] ?? emptyEntry(),
-      pricing: PRICING,
+      pricing: buildMergedPricing(PRICING, currentOverride()),
       inPeak: isPeak(bj.minutes, bj.date),
       live: openTurns.get(id) === true,
       serverTime: Date.now(),
@@ -505,8 +534,9 @@ export function apply(ctx, config = {}) {
 
     const fresh = emptyEntry();
     let maxSeq = 0;
+    const ov = currentOverride();
     for (const e of events) {
-      foldEvent(fresh, e);
+      foldEvent(fresh, e, { override: ov });
       if (typeof e.seq === "number" && e.seq > maxSeq) maxSeq = e.seq;
     }
     fresh.baselineSeq = maxSeq;
@@ -545,7 +575,7 @@ export function apply(ctx, config = {}) {
     if (seq !== 0 && seq <= (entry.baselineSeq ?? 0)) return;
     if (seq !== 0) entry.baselineSeq = seq;
 
-    const changed = foldEvent(entry, event);
+    const changed = foldEvent(entry, event, { override: currentOverride() });
     if (changed) {
       if (event.type === "turn/start") openTurns.set(id, true);
       else if (event.type === "turn/end") openTurns.set(id, false);
@@ -576,8 +606,9 @@ export function apply(ctx, config = {}) {
     route("/ds-cost/state", (req, res) => {
       if (req.method !== "GET" && req.method !== "HEAD") { res.writeHead(405, { Allow: "GET, HEAD" }); res.end(); return; }
       const now = beijingAt(Date.now());
+      const ov = currentOverride();
       json(res, 200, {
-        pricing: PRICING,
+        pricing: buildMergedPricing(PRICING, ov),
         inPeak: isPeak(now.minutes, now.date),
         peakWindows: PEAK_WINDOWS.map((w) => ({ start: w.start, end: w.end })),
         sessions: state.sessions,
@@ -585,6 +616,7 @@ export function apply(ctx, config = {}) {
         /** 便于确认价目表版本与更新日期 */
         pricingVersion: PRICING.version,
         pricingUpdatedAt: PRICING.updatedAt,
+        overrideInfo: { loaded: ov.loaded, count: ov.count, multiplier: ov.multiplier, errors: ov.errors },
       });
     });
 
@@ -598,7 +630,7 @@ export function apply(ctx, config = {}) {
       json(res, 200, {
         sessionId: id,
         entry: state.sessions[id] ?? emptyEntry(),
-        pricing: PRICING,
+        pricing: buildMergedPricing(PRICING, currentOverride()),
         inPeak: isPeak(now.minutes, now.date),
         live: openTurns.get(id) === true,
         serverTime: Date.now(),

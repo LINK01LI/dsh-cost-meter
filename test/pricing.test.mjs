@@ -14,6 +14,7 @@
 import { readFileSync } from "node:fs";
 import { PRICING, priceSample, resolveModel, isIgnoredModel } from "../src/pricing.js";
 import { foldEvent, emptyEntry, usageSummary, weekStartOf } from "../src/index.js";
+import { parseOverride, resolveWithOverride, buildMergedPricing } from "../src/override.js";
 
 /**
  * 最小 semver 范围判断，只覆盖本仓库用到的写法：
@@ -566,6 +567,62 @@ is(/name: "conversation\.composer\.dock"/.test(clientSrc) && /order: 2/.test(cli
         (args.length === 2 && args[1].startsWith("["))) badJsx += 1;
   }
   is(badJsx, 0, "所有 jsx/jsxs 调用都把 children 放在 props 里（无第 3 参数传数组）");
+}
+
+// ---------- 16. v0.4.2 本地自定义价格覆盖表 & 复制账单入口 ----------
+console.log("[16] 自定义价格覆盖表（别名/折扣/作用域/全局倍率/错误隔离）与复制账单按钮");
+{
+  const emptyOv = parseOverride(null);
+  is(emptyOv.loaded === false && emptyOv.count === 0 && emptyOv.errors.length === 0, true, "空覆盖表不产生副作用");
+
+  const aliasOv = parseOverride({ models: { "my-code": "deepseek-v4.1-flash" } });
+  const aliasR = resolveWithOverride("my-code", undefined, aliasOv);
+  const u1m = { uncachedInputTokens: 1_000_000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 0 };
+  const aliasAmt = priceSample(aliasR, false, u1m).amount;
+  const builtinAmt = priceSample(resolveModel("deepseek-v4.1-flash"), false, u1m).amount;
+  is(aliasR !== null && aliasR.model.id.startsWith("override:"), true, "字符串别名命中并带 override 前缀 id");
+  is(Math.abs(aliasAmt - builtinAmt) < 1e-9, true, "字符串别名单价与内置模型一致");
+  const merged = buildMergedPricing(PRICING, aliasOv);
+  is(merged.vendors.some((v) => v.models.some((m) => m.id === aliasR.model.id)), true, "合并 pricing 中包含别名模型单价供面板展示");
+
+  const discOv = parseOverride({ models: { "my-code": { aliasOf: "deepseek-v4.1-flash", multiplier: 0.5, label: "私有5折" } } });
+  const discAmt = priceSample(resolveWithOverride("my-code", undefined, discOv), false, u1m).amount;
+  is(Math.abs(discAmt - builtinAmt * 0.5) < 1e-9, true, "aliasOf 附加 0.5 倍率后金额恰好减半");
+  is(resolveWithOverride("my-code", undefined, discOv).model.label === "私有5折", true, "别名支持自定义显示 label");
+
+  const scopedOv = parseOverride({
+    models: {
+      "relay-x": { input: 10, output: 20, currency: "CNY" },
+      "prov-a/relay-x": { input: 4, output: 8, currency: "CNY" },
+    },
+  });
+  const aAmt = priceSample(resolveWithOverride("relay-x", "prov-a", scopedOv), false, u1m).amount;
+  const bAmt = priceSample(resolveWithOverride("relay-x", "prov-b", scopedOv), false, u1m).amount;
+  is(aAmt === 4 && bAmt === 10, true, "provider 作用域键优先于裸短名，不同路由组同代号分开计价");
+
+  const peakOv = parseOverride({ models: { "pk": { input: 3, output: 6, peak: { input: 6, output: 12 } } } });
+  const pkR = resolveWithOverride("pk", undefined, peakOv);
+  is(priceSample(pkR, true, u1m).amount === 6 && priceSample(pkR, false, u1m).amount === 3, true, "自定义单价支持 peak/off 峰谷两档");
+
+  const usdOv = parseOverride({ models: { "usd-relay": { input: 2, output: 10, currency: "USD" } } });
+  const stUsd = emptyEntry();
+  foldEvent(stUsd, { seq: 1, type: "assistant/message", time: Date.parse("2026-12-27T12:00:00Z"),
+    data: { turn: 1, step: 1, usage: { inputTokens: 1_000_000, outputTokens: 1_000_000, cacheReadTokens: 0, cacheWriteTokens: 0 },
+      message: { source: { model: "usd-relay", provider: "custom-relay" } } } }, { override: usdOv });
+  is(stUsd.unknownSamples === 0 && Math.abs((stUsd.costByCurrency.USD?.cost ?? 0) - 12) < 1e-9 && !stUsd.costByCurrency.CNY, true,
+    "foldEvent 传入 override 后未知模型可计价且计入 USD 不混入 CNY");
+
+  const beforeBuiltin = priceSample(resolveModel("deepseek-v4.1-flash"), false, u1m).amount;
+  const globalMultOv = parseOverride({ multiplier: 0.5, models: {} });
+  const scaledBuiltin = resolveWithOverride("deepseek-v4.1-flash", undefined, globalMultOv);
+  is(Math.abs(priceSample(scaledBuiltin, false, u1m).amount - beforeBuiltin * 0.5) < 1e-9, true, "全局 multiplier 作用于未单独覆盖的内置模型");
+  is(priceSample(resolveModel("deepseek-v4.1-flash"), false, u1m).amount === beforeBuiltin, true, "缩放不污染内置 PRICING 原表");
+
+  const badOv = parseOverride({ models: { "bad1": { input: 2 }, "bad2": { input: 1, output: 2, currency: "EUR" }, "bad3": { input: -5, output: 2 }, "good": "deepseek-v4-pro" } });
+  is(badOv.errors.length === 3 && badOv.count === 1 && badOv.errors.length >= 0, true, "非法覆盖条目逐条跳过并记入 errors，合法条目不受影响");
+  is(parseOverride([1, 2, 3]).errors.length >= 1, true, "非对象根节点不抛异常并给出错误提示");
+  is(foldEvent(emptyEntry(), { type: "turn/start" }) === true, true, "foldEvent 不传第三参向后兼容");
+  is(clientSrc.includes("cmx-copy") && clientSrc.includes("copyBill") && clientSrc.includes("title: tip"), true, "前端含「复制账单」按钮与峰谷悬停提示");
 }
 
 console.log("");

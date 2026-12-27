@@ -1,9 +1,10 @@
 # dsh-costbar
 
-> 实时花费计量插件，用于 [DeepSeek Harness](https://github.com/deepseek-ai)（DSH）。
-> 在对话框下方状态栏的官方用量 pill 与「上下文」之间，实时显示本次会话花费，并按峰谷时段与模型分别计价。
+[中文](./README.md) | [English](./README.en.md)
 
-> **English**: A DeepSeek Harness plugin that shows the current session cost in the composer status bar, between the official usage pill and the context meter. It prices each usage sample by its actual model across 13 vendors and 108 models, supports DeepSeek peak/off-peak pricing, keeps CNY and USD totals separate, and includes a usage dashboard.
+> **在 DeepSeek Harness 状态栏实时显示本次会话花费，换模型、跨峰谷时段也能一笔一笔算准——零配置、纯本地的小电池账本，附可分享的会话账单与年度用量年鉴。**
+
+> **English**: A zero-config, local-only session cost pill for [DeepSeek Harness](https://github.com/deepseek-ai) (DSH). Priced per sample by its real model and timestamp — mid-session model switches and DeepSeek peak/off-peak windows are split accurately. One-click Markdown bill copy, CNY/USD kept separate, and a visual usage dashboard.
 
 > ℹ️ **原名 `dsh-cost-meter`**：因 npm 上的 `dsh-cost-meter` 已被另一个项目占用，本仓库与包名自 0.4.1 起更名为 `dsh-costbar`。请勿执行 `dsh plugin add dsh-cost-meter`（那会装到别人的包）；内部行 id 与 `cost-meter.json` 数据文件保持不变，已有累计数据不受影响。
 
@@ -13,10 +14,12 @@
 
 - **实时金额**：对话进行中即时累加，数字旁有脉冲圆点提示「仍在上涨」
 - **多厂商计价**：内置 13 家厂商、108 个模型的价目表，国内厂商计人民币、国外厂商计美元
-- **逐样本按模型计费**：每个采样用**自身携带的** `message.source.model` 定价，同一会话中途切换模型也能分别准确计费
+- **逐样本按真实模型计费**：每个采样用**自身携带的** `message.source.model` + provider 定价（处理路由组短代号歧义），同一会话中途切换模型也能分别准确计费
 - **峰谷分价**：按每次采样**自身时间戳**判定高峰/空闲（DeepSeek 适用），跨时段会话可精确拆分
 - **多币种独立累计**：人民币与美元**绝不相加**，各自独立统计与展示
-- **用量统计大窗口**：计费栏内置「统计用量」入口，弹出独立统计窗口，提供「活动概览」（年度贡献热力图）与「用量详情」（冰山图、模型×时间打孔卡、按模型明细表）
+- **一键复制账单**：明细面板内置「复制账单」按钮，一键复制含模型分项、峰谷金额与核对日期的 Markdown 摘要，方便贴到群聊/笔记里分享或归档
+- **自定义价格覆盖表（0.4.2 新增）**：支持本地覆盖文件给中转私有模型名做别名映射、自定义单价或设置折扣倍率，改完文件数秒内自动生效、无需重启
+- **年度用量年鉴与图表大窗口**：内置「统计用量」入口，提供「活动概览」（年度贡献热力图）与「用量详情」（冰山图、模型×时间打孔卡、按模型明细表）
 - **重置 = 重新计价（不丢数据）**：「重置本次会话」不会删除会话记录或 token 统计，只按当前价目表重新计算价格并刷新显示
 - **与官方 token 统计逐位一致**：复刻官方 tokenMeter 的 `addReplacing` + 重试去重 + 同 `(turn,step)` 唯一规则
 - **冷启动重建**：DSH 重启后首次访问时从磁盘会话日志（多帧 zstd）完整重建并记录 `baselineSeq`
@@ -81,7 +84,7 @@
 也可以使用 GitHub Release 的预构建包（适用于 `dsh web` / CLI；把 `<profile>` 换成你的 profile 名）：
 
 ```bash
-dsh plugin --profile <profile> add https://github.com/LINK01LI/dsh-costbar/releases/download/v0.4.1/dsh-costbar-0.4.1.tgz
+dsh plugin --profile <profile> add https://github.com/LINK01LI/dsh-costbar/releases/download/v0.4.2/dsh-costbar-0.4.2.tgz
 ```
 
 本地开发安装：
@@ -188,9 +191,43 @@ tiers: [
 
 > ⚠️ 模型与价格会随时间变化。**请定期核对各厂商官方定价页**，并更新 `PRICING` 与 `updatedAt`。
 
+### 自定义价格覆盖表（本地覆盖文件，0.4.2 新增）
+
+如果你的中转/路由组使用私有模型代号（不在内置表里会显示「未计价」），或者你拿到的是官方刊例价之外的**折扣价**，不用改代码——新建文件：
+
+```
+<DSH_HOME>/cost-meter-pricing-override.json
+```
+
+（Windows 默认即 `C:\Users\<你的用户名>\.dsh\cost-meter-pricing-override.json`；Linux/macOS 为 `~/.dsh/cost-meter-pricing-override.json`。）
+
+**三种写法 + 一个全局倍率**（所有单价单位均为「每百万 tokens」）：
+
+```json
+{
+  "updatedAt": "2026-12-27",
+  "multiplier": 1,
+  "models": {
+    "my-private-code": "deepseek-v4.1-flash",
+    "magpie/discount-code": { "aliasOf": "deepseek-v4.1-flash", "label": "私有通道(5折)", "multiplier": 0.5 },
+    "my-relay-model": { "label": "自建中转", "currency": "CNY", "input": 1.5, "output": 6, "cacheRead": 0.15 },
+    "peak-relay": { "currency": "CNY", "input": 1, "output": 4, "peak": { "input": 2, "output": 8 } },
+    "usd-relay": { "currency": "USD", "input": 2, "output": 10 }
+  }
+}
+```
+
+- **字符串简写**：`"私有代号": "内置模型id"` —— 直接按内置模型的官方价算；
+- **别名 + 折扣**：`{ "aliasOf": "内置模型id", "multiplier": 0.5, "label": "..." }` —— 按内置模型价格的指定倍率算；
+- **自定义单价**：必须提供非负数字 `input` 和 `output`；可选 `currency`（`CNY` 默认，或 `USD`）、`cacheRead`（默认 0）、`cacheWrite`（缺省按 input 计）；给了 `peak` 子对象就启用高峰/空闲双档，顶层作为空闲价；
+- **顶层 `multiplier`**：对全局价格乘系数（例如某些中转全场 6 折可设为 `0.6`）；
+- **键的作用域**：写 `"provider/模型名"` 可只对指定路由组生效（优先于裸模型名），解决同名短代号在不同路由组指代不同模型的问题；
+- **优先级与安全**：用户覆盖**优先于内置表**；非法条目（缺字段、负价格、错误币种等）会逐条跳过，可在 `/ds-cost/state` 返回的 `overrideInfo.errors` 里查看原因，绝不影响插件运行；覆盖模型的单价会原样显示在面板「当前单价」区；
+- **热生效与重算**：文件修改后约 3 秒内自动重读，无需重启；此后点面板的「重置本次会话」即可让历史会话也按新价格完整重算。
+
 ## 工作原理
 
-### Host half（`src/index.js` + `src/pricing.js`）
+### Host half（`src/index.js` + `src/pricing.js` + `src/override.js`）
 
 - 监听 `session/event`，对 `assistant/message` 的 `usage` 采样
 - **模型识别优先级**：
@@ -239,9 +276,11 @@ tiers: [
 dsh-costbar/
 ├── src/
 │   ├── index.js          # Host half：事件折叠 + 累计 + HTTP 接口
-│   └── pricing.js        # 价目表（PRICING）+ 模型匹配 + 计价纯函数
+│   ├── pricing.js        # 价目表（PRICING）+ 模型匹配 + 计价纯函数
+│   └── override.js       # 本地自定义价格覆盖表解析与合并（纯函数）
 ├── client/client.js      # Browser half：状态栏 pill + 明细面板 + 用量统计大窗口
 ├── docs/images/          # README 预览图（虚构合成数据渲染）
+├── assets/               # 演示 GIF、图标与社交预览图
 ├── test/pricing.test.mjs # 计价自测（node 直接运行，无需 DSH）
 ├── cordis.patch.yml      # 向 profile 注入插件行
 ├── package.json
@@ -255,8 +294,10 @@ dsh-costbar/
 node test/pricing.test.mjs
 ```
 
-覆盖模型名归一化、峰谷计价、长度阶梯价、同会话切换模型分别计费、重试替换不漂移、多币种独立、
+覆盖模型名归一化、峰谷计价、长度阶梯价、同会话切换模型分别计费、重试替换不漂移、多币种独立、本地自定义价格覆盖表、
 按日统计（`byDay`）与用量汇总口径、重置不删数据语义、客户端样式与 JSX 结构护栏等。
+
+当前共 **241 项**断言测试。
 
 ## 兼容性
 
@@ -281,6 +322,7 @@ node test/pricing.test.mjs
 
 ### 0.4.x（2026-12）
 
+- 0.4.2：新增本地自定义价格覆盖表（`cost-meter-pricing-override.json`，支持别名/自定义单价/折扣倍率，热重读免重启）、明细面板「一键复制账单」按钮、状态栏悬停提示当前峰谷时段；补齐完整英文 README；测试扩充至 241 项；定位融合为「零配置纯本地小电池账本 + 换模型/跨峰谷逐样本精算 + 可分享账单与用量年鉴」
 - 0.4.1：包名与仓库更名为 `dsh-costbar`（原 `dsh-cost-meter`），避免与 npm 同名包冲突；内部行 id、`cost-meter.json` 数据文件与 `/ds-cost/*` 接口不变
 - 适配 DSH 0.4.0-rc.1，`engines.dsh` 声明 `^0.4.0-rc.1`
 - 官方 dock 新增 activity（order 0）、usage（order 1）两个 pill；本插件改为 order 2，保持在官方用量 pill 与上下文 meter 之间
@@ -295,6 +337,15 @@ node test/pricing.test.mjs
   价目表扩充至 13 家厂商 108 个模型，Gemini 4 Carbon / Argon 按 2026-12-01 生效价更新
 
 </details>
+
+## 和同类插件怎么选（诚实建议）
+
+- 想要**官方余额、各类 Coding Plan 套餐额度、全网价格一键同步、预算报警**等全家桶能力 → 社区里已有非常成熟的全能型计费插件可选。
+- 想要**零配置、零运行依赖、纯本地隐私**，只看清楚「本次会话花了几块钱、每个模型各占多少、高峰空闲各多少」，顺便看一眼漂亮的年度用量图表，还能一键复制账单去报销/分享 → 选 **dsh-costbar**。
+
+## 相关插件 / 搭配推荐
+
+- [TUcookie/dsh-offpeak-saver](https://github.com/TUcookie/dsh-offpeak-saver)：DeepSeek Harness 错峰省钱调度器（把非紧急任务排到谷时执行）。它负责「什么时候跑更省」，dsh-costbar 负责精确核算「到底花了多少、省了多少」。
 
 ## 反馈
 
