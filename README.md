@@ -1,11 +1,11 @@
-# dsh-cost-meter
+# dsh-costbar
 
 > 实时花费计量插件，用于 [DeepSeek Harness](https://github.com/deepseek-ai)（DSH）。
 > 在对话框下方状态栏的官方用量 pill 与「上下文」之间，实时显示本次会话花费，并按峰谷时段与模型分别计价。
 
 > **English**: A DeepSeek Harness plugin that shows the current session cost in the composer status bar, between the official usage pill and the context meter. It prices each usage sample by its actual model across 13 vendors and 108 models, supports DeepSeek peak/off-peak pricing, keeps CNY and USD totals separate, and includes a usage dashboard.
 
-> ⚠️ **名称提醒**：npm 上的同名包 `dsh-cost-meter` 是另一个项目，不是本仓库。安装请使用下方 GitHub 地址。
+> ℹ️ **原名 `dsh-cost-meter`**：因 npm 上的 `dsh-cost-meter` 已被另一个项目占用，本仓库与包名自 0.4.1 起更名为 `dsh-costbar`。请勿执行 `dsh plugin add dsh-cost-meter`（那会装到别人的包）；内部行 id 与 `cost-meter.json` 数据文件保持不变，已有累计数据不受影响。
 
 ![status](https://img.shields.io/badge/DSH-0.4.x-blue) [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](./LICENSE)
 
@@ -25,6 +25,10 @@
 ## 界面预览
 
 > 以下预览图均由插件真实前端组件配合**纯虚构合成数据**渲染生成，仅用于功能展示，**不包含任何真实用户的用量、费用或配置数据**。
+
+### 动态演示（合成数据模拟）
+
+![dsh-costbar 动态演示](./docs/images/demo.gif)
 
 ### 1. 状态栏位置与本次会话明细
 
@@ -58,7 +62,7 @@
 插件固定挂载在官方 InputBar 的 dock 区：
 
 ```
-[ ActivityPill (order 0) ] [ UsagePill (order 1) ] [ dsh-cost-meter (order 2) ] [ ContextMeter ]
+[ ActivityPill (order 0) ] [ UsagePill (order 1) ] [ dsh-costbar (order 2) ] [ ContextMeter ]
 ```
 
 它**恰好**落在官方「用量」pill 与「上下文」之间，与状态栏同排、视觉一体，位置固定不变。
@@ -68,32 +72,32 @@
 > 要求：Node.js ≥ 24.9，DSH `^0.4.0-rc.1`（内核 `0.4.0-rc.1` 已验证）
 
 > [!IMPORTANT]
-> npm 上的 `dsh-cost-meter` 是另一个同名插件，**不是本项目**。请不要执行 `dsh plugin add dsh-cost-meter`，否则会装到别人的包。
+> npm 上的 `dsh-cost-meter` 是另一个同名插件，**不是本项目**（本项目原名也叫 `dsh-cost-meter`，现已更名为 `dsh-costbar`）。请不要执行 `dsh plugin add dsh-cost-meter`，否则会装到别人的包。
 
 **最简方式**：直接把下面这句话发给 DSH：
 
-> 帮我安装插件“https://github.com/LINK01LI/dsh-cost-meter”
+> 帮我安装插件“https://github.com/LINK01LI/dsh-costbar”
 
 也可以使用 GitHub Release 的预构建包（适用于 `dsh web` / CLI；把 `<profile>` 换成你的 profile 名）：
 
 ```bash
-dsh plugin --profile <profile> add https://github.com/LINK01LI/dsh-cost-meter/releases/download/v0.4.0/dsh-cost-meter-0.4.0.tgz
+dsh plugin --profile <profile> add https://github.com/LINK01LI/dsh-costbar/releases/download/v0.4.1/dsh-costbar-0.4.1.tgz
 ```
 
 本地开发安装：
 
 ```bash
 # 在你的 DSH profile 目录下（例如 ~/.dsh/profiles/desktop）
-pnpm add file:/path/to/dsh-cost-meter
+pnpm add file:/path/to/dsh-costbar
 ```
 
-然后在 profile 的 `package.json` 里把 `dsh-cost-meter` 加入 `dsh.profile.bundles`：
+然后在 profile 的 `package.json` 里把 `dsh-costbar` 加入 `dsh.profile.bundles`：
 
 ```json
 {
   "dsh": {
     "profile": {
-      "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "dsh-cost-meter"]
+      "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "dsh-costbar"]
     }
   }
 }
@@ -232,7 +236,7 @@ tiers: [
 ## 目录结构
 
 ```
-dsh-cost-meter/
+dsh-costbar/
 ├── src/
 │   ├── index.js          # Host half：事件折叠 + 累计 + HTTP 接口
 │   └── pricing.js        # 价目表（PRICING）+ 模型匹配 + 计价纯函数
@@ -277,6 +281,7 @@ node test/pricing.test.mjs
 
 ### 0.4.x（2026-12）
 
+- 0.4.1：包名与仓库更名为 `dsh-costbar`（原 `dsh-cost-meter`），避免与 npm 同名包冲突；内部行 id、`cost-meter.json` 数据文件与 `/ds-cost/*` 接口不变
 - 适配 DSH 0.4.0-rc.1，`engines.dsh` 声明 `^0.4.0-rc.1`
 - 官方 dock 新增 activity（order 0）、usage（order 1）两个 pill；本插件改为 order 2，保持在官方用量 pill 与上下文 meter 之间
 
@@ -293,7 +298,7 @@ node test/pricing.test.mjs
 
 ## 反馈
 
-问题与建议请提交到 [GitHub Issues](https://github.com/LINK01LI/dsh-cost-meter/issues)。
+问题与建议请提交到 [GitHub Issues](https://github.com/LINK01LI/dsh-costbar/issues)。
 
 ## License
 

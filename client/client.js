@@ -15,7 +15,7 @@
  * hover 用 interactive-bg-hover，圆角用 --dsw-radius-sm。
  */
 window.__ModuleLoader__.load({
-  id: "dsh-cost-meter",
+  id: "dsh-costbar",
   factory: (require) => {
     var module = { exports: {} };
     var exports = module.exports;
@@ -204,7 +204,7 @@ window.__ModuleLoader__.load({
     const SYMBOL = { CNY: "¥", USD: "$" };
     const symbolOf = (c) => SYMBOL[c] ?? "¥";
 
-    const STYLE_ID = "dsh-cost-meter-styles";
+    const STYLE_ID = "dsh-costbar-styles";
     const SHEET = [
       ".cmx-root{box-sizing:border-box;min-width:0;font-size:calc(var(--dsh-content-font-size-secondary,13px) - 1px);line-height:calc(20px + var(--dsh-content-font-delta-secondary,0px));justify-content:center;display:inline-flex;align-items:center}",
       // 唯一负责定位的元素：固定定位、底部锚定、限制高度，保证任何窗口尺寸下都在视口内。
@@ -369,7 +369,7 @@ window.__ModuleLoader__.load({
       if (tag === null) {
         tag = document.createElement("style");
         tag.id = STYLE_ID;
-        tag.dataset.plugin = "dsh-cost-meter";
+        tag.dataset.plugin = "dsh-costbar";
         document.head.appendChild(tag);
       }
       // 热重载或版本更新后必须同步样式内容：此前只在 tag 不存在时写入，
@@ -1505,7 +1505,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    module.exports = { inject, apply, name: "dsh-cost-meter-client", t: undefined };
+    module.exports = { inject, apply, name: "dsh-costbar-client", t: undefined };
     return module.exports;
   },
 });

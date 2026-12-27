@@ -1,4 +1,4 @@
-# dsh-cost-meter 补丁：向 profile 插入 cost-meter 行。
+# dsh-costbar 补丁：向 profile 插入 cost-meter 行（内部行 id 保持 cost-meter 以沿用既有累计数据）。
 #
 # Host half (src/index.js + src/pricing.js):
 #   - 监听 session/event，对每个 assistant/message 的 usage 采样，
@@ -21,4 +21,4 @@
 #     （按模型分项、高峰/空闲花费、已计量 tokens、缓存命中率、统计用量、重置）。
 - insert:
     - id: cost-meter
-      name: 'dsh-cost-meter'
+      name: 'dsh-costbar'

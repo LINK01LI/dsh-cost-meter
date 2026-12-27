@@ -1,5 +1,5 @@
 /**
- * dsh-cost-meter — 实时花费计量（host half）
+ * dsh-costbar（原名 dsh-cost-meter） — 实时花费计量（host half）
  *
  * 目标：在官方「对话框下方状态栏」中间（token 用量 pill 与上下文 meter 之间）
  * 显示本次会话的花费金额（元），并按 DeepSeek 峰谷时段分别计价。
