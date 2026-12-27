@@ -424,17 +424,18 @@ eq(resolveModel("qwen4-35b-a3b")?.model.off.output, 2.4, "qwen4-35b-a3b 输出 2
 is(resolveModel("deepseek-v4.1-flash-1214")?.model.id, "deepseek-v4.1-flash", "deepseek-v4.1-flash-1214 快照别名可识别");
 is(resolveModel("hy4.1-flash")?.model.id, "hy4-flash", "hy4.1-flash（Hy4 flash 显示名）归到 hy4-flash");
 
-// ---------- 13. DSH 0.3 兼容性（manifest 静态契约）----------
+// ---------- 13. DSH 0.4 兼容性（manifest 静态契约）----------
 // 这些是「装得上、起得来」的硬条件，退化后 DSH 会直接拒绝安装或在页面上崩掉，
 // 所以用测试锁住，避免以后改 package.json / client.js 时无声破坏。
-console.log("[13] DSH 0.3 兼容性");
+console.log("[13] DSH 0.4 兼容性");
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
 is(typeof pkg.engines?.dsh, "string", "manifest 必须声明 engines.dsh（DSH 优先按它判定兼容性）");
-// 0.3.0-rc.5 是当前运行版本（dsh-doc：下界照抄当前版本的预发布后缀）。
-is(semverSatisfies("0.3.0-rc.5", pkg.engines.dsh), true, "engines.dsh 必须覆盖当前 0.3.0-rc.5");
-is(semverSatisfies("0.3.0", pkg.engines.dsh), true, "engines.dsh 应覆盖 0.3.0 正式版");
-is(semverSatisfies("0.4.0", pkg.engines.dsh), false, "engines.dsh 不应宣称支持 0.4.0");
+// 0.4.0-rc.1 是当前运行版本（dsh-doc：下界照抄当前版本的预发布后缀）。
+is(semverSatisfies("0.4.0-rc.1", pkg.engines.dsh), true, "engines.dsh 必须覆盖当前 0.4.0-rc.1");
+is(semverSatisfies("0.4.0", pkg.engines.dsh), true, "engines.dsh 应覆盖 0.4.0 正式版");
+is(semverSatisfies("0.3.0-rc.5", pkg.engines.dsh), false, "engines.dsh 不应再宣称支持 0.3.x");
+is(semverSatisfies("0.5.0", pkg.engines.dsh), false, "engines.dsh 不应宣称支持 0.5.0");
 
 // 0.3 重新把 ui-slots / ui-primitives 作为独立 client 包提供（0.2.2-rc.3 里曾缺失）。
 // 官方包（如 dsh-client-ui-schedule）会在 dsh.client.inject 里声明 ui-primitives；
@@ -542,7 +543,7 @@ is(/cmx-u-modal/.test(clientSrc), true, "client 有独立大浮层 cmx-u-modal")
 is(/usage\.tabOverview/.test(clientSrc), true, "client 有「活动概览」tab");
 is(/usage\.tabDetails/.test(clientSrc), true, "client 有「用量详情」tab");
 is(/cmx-u-entry/.test(clientSrc), true, "计费栏底部有固定入口行 cmx-u-entry");
-is(/name: "conversation\.composer\.dock"/.test(clientSrc) && /order: 1/.test(clientSrc), true, "pill 固定注册在 conversation.composer.dock order 1（位置不变）");
+is(/name: "conversation\.composer\.dock"/.test(clientSrc) && /order: 2/.test(clientSrc), true, "pill 固定注册在 conversation.composer.dock order 2（位于官方 activity/usage 之后、上下文之前）");
 
 // jsxRuntime.jsx(type, props, key) 的第 3 个参数只能是 key（字符串/数字），绝不能把 children 数组/对象传进第 3 参数。
 {

@@ -14,9 +14,9 @@
 #   - 累计结果持久化到 <DSH_HOME>/cost-meter.json（home 级，跨 profile 共享）。
 #
 # Browser half (client/client.js, dsh.client manifest):
-#   - 注册到官方 conversation.composer.dock slot，order 1；
-#     官方 token 用量 pill 是 order 0、上下文 meter 紧随其后，
-#     故本插件恰好显示在两者中间，与状态栏同排；
+#   - 注册到官方 conversation.composer.dock slot，order 2；
+#     0.4 起官方 dock 注册 activity（order 0）与 usage（order 1）两个 pill，
+#     上下文 meter 紧随 dock 之后，故本插件显示在官方用量 pill 与上下文之间；
 #   - 按币种显示金额（¥ / $，多币种并列而不相加），点击弹出明细
 #     （按模型分项、高峰/空闲花费、已计量 tokens、缓存命中率、统计用量、重置）。
 - insert:

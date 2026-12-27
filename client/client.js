@@ -1,14 +1,14 @@
 /**
  * dsh-cost-meter — 实时花费计量（browser half）
  *
- * 挂载点：官方 conversation.composer.dock slot（order 1）。
+ * 挂载点：官方 conversation.composer.dock slot（order 2）。
  *
  * 为什么是这个 slot：官方 dsh-client-ui-conversation 的 InputBar 里
  *   <div class="…dock">
- *     { renderSlot("conversation.composer.dock") }   // 官方 chat 的 token 用量 pill 注册于此，order 0
- *     { <ContextMeter/> }                            // 上下文占用 meter，紧随其后
+ *     { renderSlot("conversation.composer.dock") }   // 0.4 起官方 chat 注册 activity(order 0) + usage(order 1)
+ *     { <ContextMeter/> }                            // 上下文占用 meter，紧随 dock 之后
  *   </div>
- * 因此注册 order > 0 即**精确落在「token 用量」与「上下文」中间**，
+ * 因此注册 order 2 即**精确落在官方「用量」pill 与「上下文」中间**，
  * 与两者同排、视觉一体，且不改动官方任何文件。
  *
  * 样式与官方 pill 对齐：图标 + 数字，13px、tabular-nums、同色变量、
@@ -1482,8 +1482,8 @@ window.__ModuleLoader__.load({
       } catch { /* ignore */ }
       ctx.effect(() => ctx.locale.register(NS, { zh, en }), "cost-meter: dictionaries");
       const t = ctx.locale.bind(NS);
-      // order 1：官方 token 用量 pill 是 order 0，上下文 meter 是它的下一个兄弟节点，
-      // 因此 order 1 恰好插在两者中间。
+      // order 2：0.4 起官方 dock 注册 activity（order 0）与 usage（order 1）两个 pill，
+      // 上下文 meter 紧随 dock 之后，因此 order 2 恰好插在官方用量 pill 与上下文之间。
       //
       // 重要：slot 自身注入的是 {keyboard, addFiles, hooks…}，**不含 sessionId**。
       // 必须在本条目自己的 inject(sessionId) 里把 sessionId 传下去，否则组件拿不到，
@@ -1494,7 +1494,7 @@ window.__ModuleLoader__.load({
           {
             name: "conversation.composer.dock",
             id: "cost-meter",
-            order: 1,
+            order: 2,
             locale: NS,
             // 防御：sessionId 来自 scope binding 的 key；绑定尚未就绪时
             // 该参数为 undefined，这里一律归一化为字符串，避免下游读取崩溃。

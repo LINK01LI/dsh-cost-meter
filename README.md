@@ -1,9 +1,9 @@
 # dsh-cost-meter
 
 > 实时花费计量插件，用于 [DeepSeek Harness](https://github.com/deepseek-ai)（DSH）。
-> 在对话框下方状态栏的「Token 用量」与「上下文」之间，实时显示本次会话花费，并按峰谷时段与模型分别计价。
+> 在对话框下方状态栏的官方用量 pill 与「上下文」之间，实时显示本次会话花费，并按峰谷时段与模型分别计价。
 
-![status](https://img.shields.io/badge/DSH-0.3.x-blue) [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](./LICENSE)
+![status](https://img.shields.io/badge/DSH-0.4.x-blue) [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](./LICENSE)
 
 ## 功能特性
 
@@ -16,7 +16,7 @@
 - **重置 = 重新计价（不丢数据）**：「重置本次会话」不会删除会话记录或 token 统计，只按当前价目表重新计算价格并刷新显示
 - **与官方 token 统计逐位一致**：复刻官方 tokenMeter 的 `addReplacing` + 重试去重 + 同 `(turn,step)` 唯一规则
 - **冷启动重建**：DSH 重启后首次访问时从磁盘会话日志（多帧 zstd）完整重建并记录 `baselineSeq`
-- **零官方文件改动**：纯插件方式，固定注册到官方 `conversation.composer.dock` 槽位（order 1）
+- **零官方文件改动**：纯插件方式，固定注册到官方 `conversation.composer.dock` 槽位（order 2）
 
 ## 界面预览
 
@@ -24,7 +24,7 @@
 
 ### 1. 状态栏位置与本次会话明细
 
-电池图标 pill 固定在「Token 用量」与「上下文」之间。点击展开明细面板，可查看高峰/空闲花费、按模型分项、缓存命中率、峰谷单价与当前单价；
+电池图标 pill 固定在官方用量 pill 与「上下文」之间。点击展开明细面板，可查看高峰/空闲花费、按模型分项、缓存命中率、峰谷单价与当前单价；
 面板最底部固定一行 **今日用量 / 本周用量 / 统计用量 ›**。
 
 ![状态栏位置与明细面板](./docs/images/preview-panel.png)
@@ -54,14 +54,14 @@
 插件固定挂载在官方 InputBar 的 dock 区：
 
 ```
-[ Token 用量 pill (order 0) ] [ dsh-cost-meter (order 1) ] [ ContextMeter ]
+[ ActivityPill (order 0) ] [ UsagePill (order 1) ] [ dsh-cost-meter (order 2) ] [ ContextMeter ]
 ```
 
-它**恰好**落在「Token 用量」与「上下文」之间，与状态栏同排、视觉一体，位置固定不变。
+它**恰好**落在官方「用量」pill 与「上下文」之间，与状态栏同排、视觉一体，位置固定不变。
 
 ## 安装
 
-> 要求：Node.js ≥ 24.9，DSH `^0.3.0-rc.5`（内核 `0.3.0-rc.5` 已验证）
+> 要求：Node.js ≥ 24.9，DSH `^0.4.0-rc.1`（内核 `0.4.0-rc.1` 已验证）
 
 ```bash
 # 在你的 DSH profile 目录下（例如 ~/.dsh/profiles/desktop）
@@ -181,7 +181,7 @@ tiers: [
 
 ### Browser half（`client/client.js`）
 
-- 固定注册到 `conversation.composer.dock`（order 1）
+- 固定注册到 `conversation.composer.dock`（order 2）
 - 通过 `EventSource` 订阅 `/ds-cost/stream`（SSE），失败时 4 秒轮询回退
 - 计费栏明细面板最底部固定显示今日/本周用量与「统计用量 ›」入口
 - 点击「统计用量 ›」弹出**独立的「用量统计」大窗口**（包含「活动概览」与「用量详情」两个标签页）
@@ -243,8 +243,9 @@ node test/pricing.test.mjs
 
 | DSH 内核 | 状态 |
 |---|---|
-| 0.3.0-rc.5 | ✅ 已验证（当前声明范围） |
-| 0.2.2-rc.5 | 历史版本已验证（当前 0.3.x 版本不声明支持） |
+| 0.4.0-rc.1 | ✅ 已验证（当前声明范围） |
+| 0.3.0-rc.5 | 历史版本已验证（当前 0.4.x 版本不声明支持） |
+| 0.2.2-rc.5 | 历史版本已验证（当前 0.4.x 版本不声明支持） |
 
 ## 已知限制
 
@@ -256,6 +257,11 @@ node test/pricing.test.mjs
 
 <details>
 <summary>历史更新记录</summary>
+
+### 0.4.x（2026-12）
+
+- 适配 DSH 0.4.0-rc.1，`engines.dsh` 声明 `^0.4.0-rc.1`
+- 官方 dock 新增 activity（order 0）、usage（order 1）两个 pill；本插件改为 order 2，保持在官方用量 pill 与上下文 meter 之间
 
 ### 0.3.x（2026-12）
 
