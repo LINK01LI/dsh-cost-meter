@@ -1,0 +1,16 @@
+name: Feature request / 功能建议
+description: Suggest a model, pricing update, UI improvement or new capability.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: Describe the use case and the improvement you want.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or additional context
+      description: Optional links, screenshots or examples.

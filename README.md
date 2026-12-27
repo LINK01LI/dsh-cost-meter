@@ -3,6 +3,10 @@
 > 实时花费计量插件，用于 [DeepSeek Harness](https://github.com/deepseek-ai)（DSH）。
 > 在对话框下方状态栏的官方用量 pill 与「上下文」之间，实时显示本次会话花费，并按峰谷时段与模型分别计价。
 
+> **English**: A DeepSeek Harness plugin that shows the current session cost in the composer status bar, between the official usage pill and the context meter. It prices each usage sample by its actual model across 13 vendors and 108 models, supports DeepSeek peak/off-peak pricing, keeps CNY and USD totals separate, and includes a usage dashboard.
+
+> ⚠️ **名称提醒**：npm 上的同名包 `dsh-cost-meter` 是另一个项目，不是本仓库。安装请使用下方 GitHub 地址。
+
 ![status](https://img.shields.io/badge/DSH-0.4.x-blue) [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](./LICENSE)
 
 ## 功能特性
@@ -63,6 +67,21 @@
 
 > 要求：Node.js ≥ 24.9，DSH `^0.4.0-rc.1`（内核 `0.4.0-rc.1` 已验证）
 
+> [!IMPORTANT]
+> npm 上的 `dsh-cost-meter` 是另一个同名插件，**不是本项目**。请不要执行 `dsh plugin add dsh-cost-meter`，否则会装到别人的包。
+
+**最简方式**：直接把下面这句话发给 DSH：
+
+> 帮我安装插件“https://github.com/LINK01LI/dsh-cost-meter”
+
+也可以使用 GitHub Release 的预构建包（适用于 `dsh web` / CLI；把 `<profile>` 换成你的 profile 名）：
+
+```bash
+dsh plugin --profile <profile> add https://github.com/LINK01LI/dsh-cost-meter/releases/download/v0.4.0/dsh-cost-meter-0.4.0.tgz
+```
+
+本地开发安装：
+
 ```bash
 # 在你的 DSH profile 目录下（例如 ~/.dsh/profiles/desktop）
 pnpm add file:/path/to/dsh-cost-meter
@@ -81,8 +100,6 @@ pnpm add file:/path/to/dsh-cost-meter
 ```
 
 重启 DSH 客户端后生效。
-
-更为简单的安装方式，你可以直接把这句话丢给你的大肥鱼：帮我安装插件“https://github.com/LINK01LI/dsh-cost-meter”
 
 ## 计价规则
 
@@ -273,6 +290,10 @@ node test/pricing.test.mjs
   价目表扩充至 13 家厂商 108 个模型，Gemini 4 Carbon / Argon 按 2026-12-01 生效价更新
 
 </details>
+
+## 反馈
+
+问题与建议请提交到 [GitHub Issues](https://github.com/LINK01LI/dsh-cost-meter/issues)。
 
 ## License
 
